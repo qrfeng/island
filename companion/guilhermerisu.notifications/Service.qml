@@ -115,7 +115,12 @@ Item {
           glyph: row.glyph,
           summary: row.summary,
           body: row.body,
-          urgency: row.urgency
+          urgency: row.urgency,
+          // The island needs this to know a toast is actionable: its pill shows
+          // "点击可用 AI 诊断" and a click must run the argv, not just swallow
+          // the banner. Without the role in the snapshot the island can only
+          // ever dismiss.
+          execArgv: row.execArgv
         })
       }
       islandFeedFile.setText(JSON.stringify({ version: 1, active: active }) + "\n")

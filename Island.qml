@@ -358,6 +358,23 @@ Item {
     if (row) notifications.command("dismissKey", row)
   }
 
+  // A pill that advertises an action (Omarchy's own toasts carry one in
+  // `execArgv`, e.g. "点击可用 AI 诊断") must actually run it when clicked —
+  // swallowing the banner instead makes the promise a lie. Rows without an
+  // action keep dismissing, which is what a plain informational banner wants.
+  function activatePillNotification() {
+    var row = notifications.last
+    feedbackKind = ""
+    view = "rest"
+    if (!row) return
+    if (String(row.execArgv || "") !== "") notifications.command("invokeKey", row)
+    else notifications.command("dismissKey", row)
+  }
+
+  // Only actionable banners look clickable.
+  readonly property bool pillInvokable: notificationPill && notifications.last
+    && String(notifications.last.execArgv || "") !== ""
+
   property string menuRoute: "root"
 
   function toggleView(name) {
@@ -571,11 +588,12 @@ Item {
           MouseArea {
             anchors.fill: parent
             enabled: root.view === "rest" || root.view === "feedback"
+            cursorShape: root.pillInvokable ? Qt.PointingHandCursor : Qt.ArrowCursor
             onClicked: function(mouse) {
               feedbackTimer.stop()
               if (root.notificationPill && root.notifications.last && root.notifications.last.islandUpdate) root.updateIsland()
               else if (root.notificationPill && root.notifications.last && root.notifications.last.islandSetupRetry) { root.feedbackKind = ""; root.view = "rest"; root.setup.install() }
-              else if (root.notificationPill) root.dismissPillNotification()
+              else if (root.notificationPill) root.activatePillNotification()
               else if (root.clipboardPill) root.view = "clipboard"
               else if (root.activityPill) root.view = root.activities.current.kind === "bluetooth" ? "bluetooth"
                 : root.activities.current.kind === "network" && !root.activities.current.wired ? "wifi" : "controls"
