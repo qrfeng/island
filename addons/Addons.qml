@@ -83,6 +83,23 @@ Item {
         { glyph: "󰐕", color: "#ffffff", x: 0.67, y: 0.67, size: 0.28 }
       ],
       description: "打开与切换 Omarchy 插件" },
+    { id: "docker", name: "容器", icon: "\ud83d\udca0", color: "#2496ed", default: false,
+      source: "docker/DockerAddon.qml",
+      // A container stack: three boxes on a hull, which is what the whale is.
+      iconLayers: [
+        { rect: true, color: "#1c1c1e", x: 0.5, y: 0.5, width: 0.94, height: 0.94, radius: 0.26 },
+        { rect: true, color: "#2496ed", x: 0.36, y: 0.36, width: 0.2, height: 0.14, radius: 0.12 },
+        { rect: true, color: "#2496ed", x: 0.58, y: 0.36, width: 0.2, height: 0.14, radius: 0.12 },
+        { rect: true, color: "#66d0ff", x: 0.47, y: 0.53, width: 0.2, height: 0.14, radius: 0.12 },
+        { rect: true, color: "#ffffff", opacity: 0.85, x: 0.5, y: 0.74, width: 0.7, height: 0.07, radius: 0.35 }
+      ],
+      description: "docker 容器：启停、日志、终端、CPU/内存（读 omarchy-docker 插件的脚本）",
+      options: [
+        { key: "stopped", label: "列出已停止的", detail: "停着的容器排在后面；只关心在跑的可以关掉",
+          type: "switch", default: true },
+        { key: "ctl", label: "读取脚本", detail: "留空自动找已安装的 omarchy-docker 插件",
+          type: "text", default: "", placeholder: "~/.config/omarchy/plugins/…/bin/omarchy-docker-ctl" }
+      ] },
     { id: "keyboard", name: "键盘布局", icon: "󰌌", color: "#30b0c7", default: false, source: "keyboard/KeyboardAddon.qml",
       iconLayers: [{ rect: true, color: "#ffffff", x: 0.5, y: 0.55, width: 0.8, height: 0.5, radius: 0.16 }]
         .concat([0.41, 0.55].reduce(function(keys, y) {
