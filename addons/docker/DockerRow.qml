@@ -96,14 +96,24 @@ Rectangle {
         font.pixelSize: theme.px(11)
         visible: text !== ""
       }
+      // An inline delegate, not DockerChip straight off the Repeater: a component
+      // used as a delegate cannot declare `required property var modelData`, and
+      // without it the name resolves to the *row's* modelData one scope up, so
+      // every chip would read fields that only the action record has.
       Repeater {
         model: card.dock.rowActions(card.row)
-        DockerChip {
-          theme: card.theme
-          glyph: modelData.glyph
-          urgent: modelData.urgent
-          enabled: !card.busy
-          onClicked: card.view.actOn(modelData.key, card.row)
+        Item {
+          required property var modelData
+          width: actionChip.width
+          height: actionChip.height
+          DockerChip {
+            id: actionChip
+            theme: card.theme
+            glyph: String(modelData.glyph || "")
+            urgent: modelData.urgent === true
+            enabled: !card.busy
+            onClicked: card.view.actOn(String(modelData.key || ""), card.row)
+          }
         }
       }
       DockerChip {
@@ -141,15 +151,21 @@ Rectangle {
       spacing: theme.px(6)
       Repeater {
         model: card.dock.rowMenu(card.row, card.dock.firstPort(card.row) !== "")
-        DockerChip {
-          theme: card.theme
-          label: modelData.label
-          glyph: modelData.glyph
-          urgent: modelData.urgent
-          // The delete chip changes under your finger while the offer is live.
-          held: modelData.key === "remove" && card.dock.pendingRemove === card.row.name
-          enabled: !card.busy
-          onClicked: card.view.actOn(modelData.key, card.row)
+        Item {
+          required property var modelData
+          width: menuChip.width
+          height: menuChip.height
+          DockerChip {
+            id: menuChip
+            theme: card.theme
+            label: String(modelData.label || "")
+            glyph: String(modelData.glyph || "")
+            urgent: modelData.urgent === true
+            // The delete chip changes under your finger while the offer is live.
+            held: modelData.key === "remove" && card.dock.pendingRemove === card.row.name
+            enabled: !card.busy
+            onClicked: card.view.actOn(String(modelData.key || ""), card.row)
+          }
         }
       }
     }

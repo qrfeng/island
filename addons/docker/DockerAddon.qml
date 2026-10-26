@@ -27,7 +27,8 @@ import ".."
 Addon {
   id: docker
   views: [{ name: "docker", width: 460, padding: 20, component: dockerView }]
-  tiles: [{ key: "docker", title: "容器", component: dockerTile }]
+  // The registry prefixes the id, so the panel knows this tile as docker.containers.
+  tiles: [{ key: "containers", title: "容器", component: dockerTile }]
 
   Component {
     id: dockerView
@@ -101,34 +102,55 @@ Addon {
     }
   }
 
-  function applyList(text, code) {
+  function applyList(code, out, err) {
     docker.loading = false
-    if (code !== 0 || String(text || "").indexOf("missing") >= 0) {
-      docker.listError = firstLine(text) || ("读取失败（退出码 " + code + "）")
+    if (code !== 0) {
+      // The reader reports failures on stderr (`die` writes there), so stdout
+      // alone would leave "读取失败" with no reason at all.
+      docker.listError = firstLine(err || out) || ("读取失败（退出码 " + code + "）")
       return
     }
-    var out = []
-    String(text).split("\n").forEach(function (line) {
+    var rows = []
+    String(out).split("\n").forEach(function (line) {
       if (line === "") return
       var row = docker.parseLine(line)
-      if (row) out.push(row)
+      if (row) rows.push(row)
     })
     docker.listError = ""
-    docker.rows = out
+    docker.rows = rows
   }
 
+  // Every failure the reader can print is a short code, plus the first line of
+  // docker's own stderr when the daemon itself said no. Codes are translated,
+  // docker's sentence is passed through: paraphrasing it would hide the reason.
   function firstLine(text) {
     var line = String(text || "").trim().split("\n")[0] || ""
     if (line.indexOf("docker-missing") === 0) return "没装 docker"
     if (line.indexOf("docker-permission") === 0) return "读不了 /var/run/docker.sock（不在 docker 组）"
     if (line.indexOf("daemon-unreachable") === 0) return "docker daemon 没在跑"
+    if (line.indexOf("no-such-container") === 0) return "这个容器已经不在了"
+    if (line.indexOf("no-container") === 0) return "没给出容器名"
+    if (line.indexOf("container-not-running") === 0) return "容器没在跑"
+    if (line.indexOf("terminal-missing") === 0) return "找不到 omarchy-launch-terminal"
+    if (line.indexOf("browser-missing") === 0) return "没有默认浏览器"
+    if (line.indexOf("unknown-command") === 0 || line.indexOf("unknown-action") === 0) return "读取脚本不认识这个动作"
+    // not-removable:<state> is the reader refusing, not docker failing: it only
+    // deletes created/exited/dead and never passes -f, so a running container
+    // has to be stopped first.
+    if (line.indexOf("not-removable:") === 0) {
+      var st = line.substring(13)
+      return "删不了，现在的状态是 " + st + "（先停止；它从不带 -f 强删）"
+    }
     return line
   }
 
   Process {
     id: listProc
     stdout: StdioCollector { waitForEnd: false }
-    onExited: docker.applyList(String(listProc.stdout.text || ""), exitCode)
+    stderr: StdioCollector { waitForEnd: false }
+    onExited: function (code) {
+      docker.applyList(code, String(listProc.stdout.text || ""), String(listProc.stderr.text || ""))
+    }
   }
   function readList() {
     if (!docker.ready || listProc.running) return
@@ -167,7 +189,9 @@ Addon {
     // with \x1f between fields, and `stats -a` ends after one window, so there is
     // nothing to gain from parsing it mid-flight.
     stdout: StdioCollector { waitForEnd: false }
-    onExited: if (exitCode === 0) docker.applyStatsText(String(statsProc.stdout.text || ""))
+    onExited: function (code) {
+      if (code === 0) docker.applyStatsText(String(statsProc.stdout.text || ""))
+    }
   }
   function readStats() {
     if (!docker.ready || statsProc.running || docker.runningCount === 0) return
@@ -327,16 +351,19 @@ Addon {
   Process {
     id: actionProc
     stdout: StdioCollector { waitForEnd: false }
-    onExited: docker.actionDone(exitCode, String(actionProc.stdout.text || ""))
+    stderr: StdioCollector { waitForEnd: false }
+    onExited: function (code) {
+      docker.actionDone(code, String(actionProc.stderr.text || ""), String(actionProc.stdout.text || ""))
+    }
   }
 
-  function actionDone(code, text) {
+  function actionDone(code, err, out) {
     var action = docker.busyAction, name = docker.busyName
     docker.busyAction = ""
     docker.busyName = ""
     docker.pendingRemove = ""
     if (code !== 0) {
-      docker.note = (name !== "" ? name + "：" : "") + (firstLine(text) || "操作失败")
+      docker.note = (name !== "" ? name + "：" : "") + (firstLine(err || out) || "操作失败")
       noteFade.restart()
       docker.readList()
       return

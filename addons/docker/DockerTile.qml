@@ -9,7 +9,8 @@ CcTile {
   required property var dock
 
   anchors.fill: parent
-  icon: "\ud83d\udea8"
+  // nf-linux-docker, same glyph the reader plugin puts on its bar icon.
+  icon: "\udb82\udc68"
   // The badge goes accent while something needs looking at, which is the one
   // reason to have this tile on the panel at all.
   checked: dock.ready && dock.attentionCount > 0

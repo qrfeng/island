@@ -163,6 +163,7 @@ Item {
           model: panel.rows
           DockerRow {
             required property var modelData
+            required property int index
             width: body.width
             view: panel
             dock: panel.dock
