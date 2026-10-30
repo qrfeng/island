@@ -28,6 +28,8 @@ ColumnLayout {
   property string error: ""
   property bool busy: false
   property var queued: null
+  // 刚点下去、还没回读到的档位：先给视觉反馈，别让人对着 0.9 秒的空等怀疑没点上
+  property string pending: ""
   // 当前选中的那副（两副都支持时点设备名切换）
   property string address: ""
   property string name: ""
@@ -69,6 +71,7 @@ ColumnLayout {
       anc.mode = ""
       anc.error = ""
       anc.queued = null
+      anc.pending = ""
       return
     }
     if (d.address === anc.address) return
@@ -77,6 +80,7 @@ ColumnLayout {
     anc.mode = ""
     anc.error = ""
     anc.queued = null
+    anc.pending = ""
     if (anc.active) anc.refresh()
   }
   function cycleDevice() {
@@ -96,7 +100,11 @@ ColumnLayout {
     proc.running = true
   }
   function refresh() { run(["status"]) }
-  function setMode(id) { if (id !== anc.mode) run(["set", id]) }
+  function setMode(id) {
+    if (id === anc.mode) return
+    anc.pending = id          // 乐观反馈：选中先跟手，回读不一致再退回来并报错
+    run(["set", id])
+  }
 
   onActiveChanged: if (active && address !== "") refresh()
   // BluetoothView 的 rows 每轮 discovery 都会重建，传进来的数组是个新对象；只看地址签名，
@@ -117,6 +125,7 @@ ColumnLayout {
     onExited: function (code) {
       var text = String(proc.stdout.text || "").trim()
       var payload = null
+      anc.pending = ""
       try { payload = JSON.parse(text) } catch (e) { payload = null }
       if (!payload || payload.ok !== true) {
         anc.mode = ""
@@ -182,8 +191,8 @@ ColumnLayout {
       Item { Layout.fillWidth: true }
 
       Text {
-        visible: anc.busy && anc.mode === ""
-        text: "读取中…"
+        visible: anc.busy && (anc.mode === "" || anc.pending !== "")
+        text: anc.pending !== "" ? "切换中…" : "读取中…"
         color: anc.textMuted
         font.family: theme.textFontFamily
         font.pixelSize: theme.px(12)
@@ -207,17 +216,21 @@ ColumnLayout {
               id: chip
               required property var modelData
               readonly property bool selected: anc.mode === modelData.id
+              // 已点但未确认：淡一档的选中色，回读不一致会自动退回
+              readonly property bool waiting: !selected && anc.pending === modelData.id
               width: chipText.implicitWidth + theme.px(18)
               height: theme.px(22)
               radius: height / 2
-              color: selected ? anc.accent : "transparent"
+              color: selected ? anc.accent
+                  : (waiting ? theme.withAlpha(anc.accent, 0.38) : "transparent")
               Behavior on color { MotionColorAnimation { theme: anc.theme } }
               Text {
                 id: chipText
                 anchors.centerIn: parent
                 text: modelData.zh
                 textFormat: Text.PlainText
-                color: chip.selected ? anc.accentInk : anc.textMuted
+                color: chip.selected ? anc.accentInk
+                    : (chip.waiting ? anc.text : anc.textMuted)
                 font.family: theme.textFontFamily
                 font.pixelSize: theme.px(13)
                 font.weight: chip.selected ? Font.DemiBold : Font.Normal
