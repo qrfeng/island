@@ -4,37 +4,44 @@ import Quickshell
 import Quickshell.Io
 import "../../components"
 
-// 华为 FreeBuds 的档位卡片（普通/降噪/通透），贴在蓝牙设备列表下面。
+// 耳机档位卡片（贴在蓝牙设备列表下面），按设备名选驱动：
+//   FreeBuds / FreeClip  -> ~/.local/bin/fb-anc   (华为 0x5A 私有 SPP/RFCOMM ch16)
+//   Air4 / AirPods        -> ~/.local/bin/aap-anc  (仿 Apple AACP，L2CAP PSM 0x1001)
 //
 // 为什么不能像音量那样直接调：BlueZ 只管连接（A2DP/HFP），压根没有档位 API，
-// PipeWire 那边也只有 profile/codec。档位走耳机自己的 SPP(RFCOMM) 私有协议，
-// 所以这里只负责「读一次 + 写一次」，协议全在 ~/.local/bin/fb-anc —— 帧格式、
-// CRC、为什么端口是 16、撞 EBUSY 怎么退避，都写在那个文件的头部，island 不复制第二份。
+// PipeWire 那边也只有 profile/codec。档位走耳机自己的私有协议，所以这里只负责
+// 「读一次 + 写一次」，帧格式/CRC/端口/退避全在两个 CLI 各自头部，island 不复制第二份。
+// 分段控件的档位表直接用 CLI JSON 里的 `modes`，两边档位名字不同（普通/降噪/通透 vs
+// 关闭/降噪/通透/自适应），卡片不需要知道。
 //
-// 代价：每刷一次都要新开一条 RFCOMM 链路（约 0.3s；耳机那条通道只容一个客户端，
-// 手机正占用时会被拒，fb-anc 自己重试）。所以只在视图打开、换设备、点档位之后读，
-// 不做定时轮询。
+// 代价：每刷一次都要新开一条链路（约 0.3～4s；这种私有通道只容一个客户端，手机正占用
+// 时会被拒，CLI 自己重试）。所以只在视图打开、换设备、点档位之后读，不做定时轮询。
 ColumnLayout {
   id: anc
   required property var host
-  // 由 BluetoothView 传地址：字符串绑定只在真变了才发 changed，设备列表 discovery
-  // 抖动不会把这里刷成轮询。
-  property string address: ""
-  property string deviceName: ""
+  // 设备列表由 BluetoothView 只传**地址+名字**的纯值数组：rows 每轮 discovery 都会重建，
+  // 传对象会把这张卡刷成轮询，而 AAP 端点连建几次会话就会暂聋。
+  property var devices: []
   property bool active: false
 
   property string mode: ""
   property string error: ""
   property bool busy: false
   property var queued: null
+  // 当前选中的那副（两副都支持时点设备名切换）
+  property string address: ""
+  property string name: ""
+  property string sig: ""
 
   readonly property var theme: host.theme
-  readonly property string cli: String(Quickshell.env("HOME") || "") + "/.local/bin/fb-anc"
-  readonly property var modes: [
-    { id: "normal", zh: "普通" },
-    { id: "cancellation", zh: "降噪" },
-    { id: "awareness", zh: "通透" }
-  ]
+  // 按设备名选 CLI。名字只用来挑驱动，认不出的一律不显这张卡（visible 由 BluetoothView 决定）。
+  readonly property string cli: {
+    var home = String(Quickshell.env("HOME") || "")
+    if (/air ?pods?|air4/i.test(anc.name)) return home + "/.local/bin/aap-anc"
+    return home + "/.local/bin/fb-anc"
+  }
+  // 档位表由 CLI 的 JSON 带回来（首次读到之前为空，不预先摆一排按钟）。
+  property var modes: []
 
   // 配色与 BluetoothView 同源（都从 host.theme 现推），但不跨文件读它的属性：
   // 插件里同一个文件可能同时以 qs: 和 file: 两种 baseUrl 被加载，跨文件依赖更容易出问题。
@@ -47,10 +54,41 @@ ColumnLayout {
   readonly property color edge: theme.withAlpha(text, 0.05)
 
   spacing: 0
-  visible: address !== ""
+  visible: devices.length > 0
+
+  function entryFor(addr) {
+    for (var i = 0; i < devices.length; i++)
+      if (devices[i].address === addr) return devices[i]
+    return null
+  }
+  function select(d) {
+    if (!d) {                       // 支持的设备全掉了：清空，别挂个死地址在面板上
+      if (anc.address === "") return
+      anc.address = ""
+      anc.name = ""
+      anc.mode = ""
+      anc.error = ""
+      anc.queued = null
+      return
+    }
+    if (d.address === anc.address) return
+    anc.address = d.address
+    anc.name = String(d.name || "")
+    anc.mode = ""
+    anc.error = ""
+    anc.queued = null
+    if (anc.active) anc.refresh()
+  }
+  function cycleDevice() {
+    if (devices.length < 2) return
+    var idx = 0
+    for (var i = 0; i < devices.length; i++)
+      if (devices[i].address === anc.address) idx = (i + 1) % devices.length
+    select(devices[idx])
+  }
 
   function run(args) {
-    if (address === "") return
+    if (address === "" || cli === "") return
     if (proc.running) { queued = args; return }  // 刷新中途点档位：排队，别丢
     anc.busy = true
     anc.error = ""
@@ -61,8 +99,16 @@ ColumnLayout {
   function setMode(id) { if (id !== anc.mode) run(["set", id]) }
 
   onActiveChanged: if (active && address !== "") refresh()
-  // 换设备（或刚连上）时旧档位不作数：先清空再读，免得把上一副的档位显示在这副上。
-  onAddressChanged: { mode = ""; error = ""; if (active && address !== "") refresh() }
+  // BluetoothView 的 rows 每轮 discovery 都会重建，传进来的数组是个新对象；只看地址签名，
+  // 签名没变就什么都不做 —— 不然这张卡会被刷成轮询，而 AAP 端点连建几次会话就会暂聋。
+  onDevicesChanged: {
+    var parts = []
+    for (var i = 0; devices && i < devices.length; i++) parts.push(String(devices[i].address))
+    var next = parts.join("|")
+    if (next === sig) return
+    sig = next
+    if (address === "" || !entryFor(address)) select(devices.length ? devices[0] : null)
+  }
 
   Process {
     id: proc
@@ -75,9 +121,10 @@ ColumnLayout {
       if (!payload || payload.ok !== true) {
         anc.mode = ""
         anc.error = (payload && (payload.detail || payload.error)) || String(proc.stderr.text || "").trim()
-          || (text === "" ? "fb-anc 没有输出（退出码 " + code + "，看 " + anc.cli + " 在不在）" : "fb-anc 输出看不懂")
+          || (text === "" ? "档位命令没有输出（退出码 " + code + "，看 " + anc.cli + " 在不在）" : "档位命令输出看不懂")
       } else {
         anc.mode = String(payload.mode || "")
+        if (Array.isArray(payload.modes) && payload.modes.length) anc.modes = payload.modes
         anc.error = ""
       }
       anc.busy = anc.queued !== null
@@ -114,15 +161,22 @@ ColumnLayout {
         font.weight: Font.DemiBold
       }
       Text {
-        visible: anc.deviceName !== ""
+        visible: anc.name !== ""
         Layout.maximumWidth: theme.px(150)
         Layout.alignment: Qt.AlignVCenter
-        text: anc.deviceName
+        text: anc.devices.length > 1 ? anc.name + "  ⟳" : anc.name
         textFormat: Text.PlainText
         elide: Text.ElideRight
         color: anc.textMuted
         font.family: theme.textFontFamily
         font.pixelSize: theme.px(12)
+        MouseArea {
+          anchors.fill: parent
+          enabled: anc.devices.length > 1
+          hoverEnabled: enabled
+          cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+          onClicked: anc.cycleDevice()
+        }
       }
       Item { Layout.fillWidth: true }
 
@@ -134,10 +188,10 @@ ColumnLayout {
         font.pixelSize: theme.px(12)
       }
 
-      // 分段控件：三档一眼看全，选中即高亮，点一下写一次并由 fb-anc 回读确认。
+      // 分段控件：档位一眼看全，选中即高亮，点一下写一次并由 CLI 回读。
       Rectangle {
         Layout.alignment: Qt.AlignVCenter
-        visible: !anc.busy || anc.mode !== ""
+        visible: (!anc.busy || anc.mode !== "") && anc.modes.length > 0
         height: theme.px(28)
         width: seg.implicitWidth + theme.px(6)
         radius: height / 2

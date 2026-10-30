@@ -14,7 +14,8 @@ import Quickshell.Bluetooth
 // Center. 档位那颗分段控件只吃指针（Enter 仍然是连接/断开）。
 //
 // 连接类动作走 omarchy-bluetooth-device；降噪档位不走 BlueZ（它没有这个 API），
-// 由 views/bluetooth/AncCard.qml 调 ~/.local/bin/fb-anc。
+// 由 views/bluetooth/AncCard.qml 按设备名调 ~/.local/bin/fb-anc（华为 SPP）
+// 或 ~/.local/bin/aap-anc（仿 Apple AACP）。
 ColumnLayout {
   id: bt
   required property var host
@@ -124,18 +125,19 @@ ColumnLayout {
     return null
   }
 
-  // 能调降噪/通透档位的只有华为 FreeBuds 这一族（档位走耳机私有 SPP 协议，别的
-  // 牌子喂给 fb-anc 只会得到拒绝），取第一个已连接且名字对得上的。
+  // 能调档位的只认两类：华为 FreeBuds（私有 SPP）与仿 Apple 的 Air4/AirPods（AACP）。
+  // 别的牌子喂给 CLI 只会得到拒绝，所以名字对不上就不摆这张卡。具体谁跑哪个 CLI 由
+  // AncCard 自己按名字选，这里只决定「要不要显」。
   // 传字符串而不是对象：列表每轮 discovery 都会重算 rows，字符串只在真变了才发
-  // changed，否则 AncCard 会被刷成轮询、反复去抢耳机那条只容一个客户端的 SPP 通道。
-  readonly property string ancAddress: {
+  // changed，否则 AncCard 会被刷成轮询、反复去抢耳机那条只容一个客户端的私有通道。
+  // 只传地址+名字的纯值数组（rows 每轮 discovery 都会重算，AncCard 自己比地址签名）；
+  // 传对象会把卡片刷成轮询，反复去抢耳机那条只容一个客户端的私有通道。
+  readonly property var ancDevices: {
+    var out = []
     for (var i = 0; i < rows.length; i++)
-      if (rows[i].connected && /freebuds|freeclip/i.test(rows[i].name)) return rows[i].address
-    return ""
-  }
-  readonly property string ancName: {
-    var r = rowFor(ancAddress)
-    return r ? String(r.name || "") : ""
+      if (rows[i].connected && /freebuds|freeclip|air ?pods?|air4/i.test(rows[i].name))
+        out.push({ address: rows[i].address, name: String(rows[i].name || "") })
+    return out
   }
 
   function deviceFor(address) {
@@ -478,8 +480,7 @@ ColumnLayout {
   AncCard {
     Layout.fillWidth: true
     host: bt.host
-    address: bt.ancAddress
-    deviceName: bt.ancName
+    devices: bt.ancDevices
     active: bt.active
   }
 }
