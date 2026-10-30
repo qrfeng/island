@@ -38,7 +38,14 @@ if [ "$scan_log" = 1 ]; then
     # shim references a type only the built-in shell has, and it has logged ever
     # since the island became the bar.
     known='OsdShellIpc.qml'
-    hits=$(tr -d '\000' <"$log" | tr '\r' '\n' | grep -aE 'Expected token|is not a type|Type .* unavailable|failed to load|TypeError|ReferenceError' | grep -av "$known" | tail -20 || true)
+    # NUL, not CR, is the record separator in log.qslog: deleting the NULs
+    # glues every entry into one giant line, so a pattern matching inside a
+    # QML source dump reports a false failure and floods the terminal.
+    # Each VFS dump is one entry carrying a whole QML file, and this plugin's
+    # comments quote those very words (`failed to load`, `TypeError: …`) — so
+    # the dumps are dropped before the patterns run, or they match themselves.
+    hits=$(tr '\000\r' '\n\n' <"$log" | grep -av 'Got intercept for' \
+      | grep -aE 'Expected token|is not a type|Type .* unavailable|failed to load|TypeError|ReferenceError' | grep -av "$known" | tail -20 || true)
     if [ -n "$hits" ]; then echo "✗ log: $log"; printf '%s\n' "$hits"; fail=1; else echo "✓ log clean: $log (ignored: $known)"; fi
   fi
   exit $fail
