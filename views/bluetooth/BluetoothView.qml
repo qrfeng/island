@@ -11,7 +11,10 @@ import Quickshell.Bluetooth
 // tile. Actions use omarchy-bluetooth-device.
 // Keyboard: ↑/↓ (or Tab, j/k) to move, Enter/Space to connect, disconnect, or
 // open Other Devices; Delete/x to forget; Esc to go back to the Control
-// Center.
+// Center. 档位那颗分段控件只吃指针（Enter 仍然是连接/断开）。
+//
+// 连接类动作走 omarchy-bluetooth-device；降噪档位不走 BlueZ（它没有这个 API），
+// 由 views/bluetooth/AncCard.qml 调 ~/.local/bin/fb-anc。
 ColumnLayout {
   id: bt
   required property var host
@@ -119,6 +122,20 @@ ColumnLayout {
   function rowFor(address) {
     for (var i = 0; i < rows.length; i++) if (rows[i].address === address) return rows[i]
     return null
+  }
+
+  // 能调降噪/通透档位的只有华为 FreeBuds 这一族（档位走耳机私有 SPP 协议，别的
+  // 牌子喂给 fb-anc 只会得到拒绝），取第一个已连接且名字对得上的。
+  // 传字符串而不是对象：列表每轮 discovery 都会重算 rows，字符串只在真变了才发
+  // changed，否则 AncCard 会被刷成轮询、反复去抢耳机那条只容一个客户端的 SPP 通道。
+  readonly property string ancAddress: {
+    for (var i = 0; i < rows.length; i++)
+      if (rows[i].connected && /freebuds|freeclip/i.test(rows[i].name)) return rows[i].address
+    return ""
+  }
+  readonly property string ancName: {
+    var r = rowFor(ancAddress)
+    return r ? String(r.name || "") : ""
   }
 
   function deviceFor(address) {
@@ -454,5 +471,15 @@ ColumnLayout {
         }
       }
     }
+  }
+
+  // 华为 FreeBuds 的档位卡片（普通/降噪/通透）。协议、端口、退避全在 fb-anc 里，
+  // 这里只把地址和名字递过去。
+  AncCard {
+    Layout.fillWidth: true
+    host: bt.host
+    address: bt.ancAddress
+    deviceName: bt.ancName
+    active: bt.active
   }
 }
