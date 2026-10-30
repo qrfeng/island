@@ -125,7 +125,8 @@ ColumnLayout {
       } else {
         anc.mode = String(payload.mode || "")
         if (Array.isArray(payload.modes) && payload.modes.length) anc.modes = payload.modes
-        anc.error = ""
+        // 写回读到了不相干的档位：照旧显读到的值，但把 CLI 给的警告显出来
+        anc.error = String(payload.warning || "")
       }
       anc.busy = anc.queued !== null
       if (anc.queued) {
