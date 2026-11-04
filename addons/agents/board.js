@@ -1,32 +1,74 @@
 // Agent 会话看板的归约逻辑，写成普通 JS 有两个原因：QML 里只留绑定，
 // 以及 `node board.test.mjs` 能不带图形界面把规则全测一遍。
-// 数据来源只有 `herdr agent list`，所以这里的字段名就是 herdr 的字段名。
+//
+// 数据来源只有 herdr-core（`hc`）：`hc events --json` 的第一行是全量快照
+// `{channel, seq, terminals:[完整记录]}`，`hc get <t> --json` 是其中一条。
+// 所以这里的字段名就是 herdr-core 的字段名，中间不再放适配层。
 
-// `herdr agent list` 的答案是一行 JSON：可能是裸数组，也可能是
-// {agents:[…]} 或 {result:{agents:[…]}}（CLI 和 socket 两种壳）。
-// 读不到就当没有，别把上一次的好数据擦掉 —— 调用方负责判空。
+// 快照、裸数组、单条记录都吃。读不到就当没有，别把上一次的好数据擦掉 ——
+// 调用方先用 parses() 分清「真的没有」和「没读到」。
 function parseList(text) {
-  var raw = String(text === undefined || text === null ? "" : text).trim()
-  if (raw === "") return []
-  var data = null
-  try { data = JSON.parse(raw) } catch (e) { return [] }
+  var data = readJson(text)
   if (Array.isArray(data)) return data
-  if (data && Array.isArray(data.agents)) return data.agents
-  if (data && data.result && Array.isArray(data.result.agents)) return data.result.agents
+  if (data && Array.isArray(data.terminals)) return data.terminals
+  if (data && typeof data.address === "string") return [data] // `hc get <t> --json`
   return []
 }
 
-// herdr 的状态顺序就是"谁该先打断你"的顺序；blocked 永远在最上面。
-var order = { blocked: 0, working: 1, done: 2, idle: 3 }
+// 「这句话到底是不是一份 herdr 的答案」：被 timeout 掐断的半截 JSON 和
+// 「server 在跑，但一个 agent 都没有」是两回事，前者要留着上一帧。
+function parses(text) {
+  var data = readJson(text)
+  return data !== null && typeof data === "object"
+}
+
+function readJson(text) {
+  var raw = String(text === undefined || text === null ? "" : text).trim()
+  if (raw === "") return null
+  try { return JSON.parse(raw) } catch (e) { return null }
+}
+
+// `hc` 把每个终端的前台程序都报出来，所以「有前台程序」不等于「是 agent」：
+//  shell 和一眼是脚本的那些不进板子。
+var shells = { zsh: 1, bash: 1, sh: 1, dash: 1, fish: 1, nu: 1, csh: 1, tcsh: 1, ksh: 1, login: 1 }
+
+// 是不是 agent：先认它报过的状态（herdr 的集成只有 agent 会报 status.app），
+// 再认前台程序名 —— 刚起来还没来得及报状态的 agent 也得进板子。
+function agentKind(t) {
+  var rec = t || {}
+  var app = String((rec.status || {}).app || "")
+  if (app !== "") return app
+  var name = String((rec.foreground || {}).name || "")
+  if (name === "" || shells[name] === 1) return ""
+  if (/\.(sh|bash|zsh|fish|py|rb|pl|ps1)$/i.test(name)) return ""
+  return name
+}
+
+// 已结束的不该在活看板上当活人（旧 herdr 的 `agent list` 只给活的，这里同口径）。
+function live(list) {
+  var out = []
+  var all = list || []
+  for (var i = 0; i < all.length; i++) {
+    var t = all[i] || {}
+    if (String(t.state || "live") !== "live") continue
+    if (agentKind(t) === "") continue
+    out.push(t)
+  }
+  return out
+}
+
+// herdr 的状态顺序就是"谁该先打断你"的顺序；blocked 永远在最上面，error 紧跟它。
+var order = { blocked: 0, error: 1, working: 2, done: 3, idle: 4 }
 
 function rank(row) {
   var at = order[String((row && row.status) || "")]
-  return at === undefined ? 4 : at
+  return at === undefined ? 5 : at
 }
 
 function statusLabel(status) {
   var s = String(status || "")
   if (s === "blocked") return "等你"
+  if (s === "error") return "出错"
   if (s === "working") return "在跑"
   if (s === "done") return "完成"
   if (s === "idle") return "空闲"
@@ -36,7 +78,7 @@ function statusLabel(status) {
 // 颜色只出"这一行该不该扎眼"，具体色值由 theme 决定（见 AgentsAddon.toneColor）。
 function statusTone(status) {
   var s = String(status || "")
-  if (s === "blocked") return "urgent"
+  if (s === "blocked" || s === "error") return "urgent"
   if (s === "working") return "accent"
   if (s === "done") return "done"
   return "muted"
@@ -56,33 +98,55 @@ function cwdTail(cwd, home) {
   return last || path
 }
 
-// 一个 agent -> 一行。key 用窗格（跳过去、读输出、记「等你看」都靠它），
-// 没有窗格的记录（比如刚创建还没落位）退回 名称+会话 的组合。
-function rowOf(agent, home) {
-  var a = agent || {}
-  var pane = String(a.pane_id || "")
-  var session = String((a.agent_session && a.agent_session.value) || "")
-  var kind = String(a.agent || "")
-  var cwd = String(a.cwd || a.foreground_cwd || "")
-  var status = String(a.agent_status || "") || "unknown"
-  var title = String(a.display_agent || a.terminal_title || a.agent || pane || "会话")
+// pi 把自己的会话 id 放在 argv 里（`--session <uuid>`）；mission 存的是会话文件路径，
+// 尾上的 uuid 就是它。也认 argv 里任何一处 uuid，参数写法变了也不至于对不上。
+function sessionId(argv) {
+  var list = argv || []
+  for (var i = 0; i + 1 < list.length; i++) {
+    if (String(list[i]) === "--session") return String(list[i + 1])
+  }
+  for (var j = 0; j < list.length; j++) {
+    var m = String(list[j]).match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i)
+    if (m) return m[0]
+  }
+  return ""
+}
+
+// 一个终端 -> 一行。key 用终端地址（`t2d`、`server/t2`）：跳过去、读输出都拿它当句柄。
+// focus 是 herdr-app 报的"你正站在那个终端"，只有它能把「等你看」的记号抹掉。
+function rowOf(t, home, focus) {
+  var rec = t || {}
+  var addr = String(rec.address || "")
+  var st = rec.status || {}
+  var labels = rec.labels || {}
+  var fg = rec.foreground || {}
+  var cwd = String(rec.cwd || fg.cwd || "")
+  var where = String(labels.where || "")
+  var status = String(st.state || "") || "unknown"
+  var turn = Number(rec.turn || 0)
+  var seen = Number(labels["herdr.seen"] || 0)
   return {
-    // 有窗格就用窗格：跳过去、读输出、记「等你看」都拿它当句柄。
-    key: pane !== "" ? pane : title + "|" + session,
-    pane: pane,
+    key: addr,
+    pane: addr,
     status: status,
     statusLabel: statusLabel(status),
     tone: statusTone(status),
-    rank: order[status] === undefined ? 4 : order[status],
-    title: title,
-    kind: kind,
+    rank: rank({ status: status }),
+    // 用户给这条会话起的任务名（labels.task）优先，其次是 herdr 自己的名字，
+    // 再退回空间/页签名 —— 板子上认得出"这是哪一路"比认得出"这是个 t2f"重要。
+    title: String(labels.task || rec.name || where || addr || "会话"),
+    kind: agentKind(rec),
     folder: cwdTail(cwd, home),
     cwd: cwd,
-    detail: String(a.terminal_title || pane),
-    workspace: String(a.workspace_id || ""),
-    focused: a.focused === true,
-    session: session,
-    seq: Number(a.state_change_seq || 0),
+    detail: where !== "" ? where : addr,
+    where: where,
+    focused: focus !== undefined && focus !== null && String(focus) !== "" && addr === String(focus),
+    session: sessionId(fg.argv),
+    turn: turn,
+    // herdr 自己记的水位：labels["herdr.seen"] 是你上次看到这个终端时它是第几轮。
+    // 岛不再自己采样猜这件事（旧版本要靠上一帧 + ttl 钉住），见 annotate。
+    unseen: turn > seen,
+    seq: Number(rec.status_ms || 0),
     attention: "",
     attentionLabel: ""
   }
@@ -91,7 +155,7 @@ function rowOf(agent, home) {
 function match(row, query) {
   var q = String(query || "").trim().toLowerCase()
   if (q === "") return true
-  var fields = ["title", "folder", "pane", "kind", "detail"]
+  var fields = ["title", "folder", "pane", "kind", "detail", "where", "session", "statusLabel"]
   for (var i = 0; i < fields.length; i++) {
     if (String(row[fields[i]] || "").toLowerCase().indexOf(q) !== -1) return true
   }
@@ -108,11 +172,11 @@ function byUrgency(a, b) {
 }
 
 // 过滤 + 排序，不带「等你看」标记（测试和旧调用方用这个）。
-function rows(agents, query, home) {
-  var list = agents || []
+function rows(agents, query, home, focus) {
+  var list = live(agents)
   var out = []
   for (var i = 0; i < list.length; i++) {
-    var row = rowOf(list[i], home)
+    var row = rowOf(list[i], home, focus)
     if (!match(row, query)) continue
     row.atKey = 9
     out.push(row)
@@ -121,72 +185,44 @@ function rows(agents, query, home) {
   return out
 }
 
-/* ---------- 「等你看」：done 会被 herdr 收回去，标记得岛自己钉住 ---------- */
-// herdr 的 done 只表示"刚刚跑完"，几秒就落回 idle；所以"跑完了但你没回去看"
-// 这个最有用的信号在 `agent list` 里是丢掉的。这里拿上一帧的采样 + 这一帧的
-// focused 自己钉住它（语义和 herdr-radar 的勾对齐）：
-//   blocked                          -> waiting（不需要历史，永远算）
-//   这一帧 done                      -> unseen
-//   上一帧 working/done，这一帧 idle  -> unseen（herdr 已经把 done 收回去了）
-//   已经钉着的                       -> 继续钉，直到那个窗格真的被 focus 过
-//   这一帧 focused                   -> 你正看着它，立刻松手
-//   钉过 ttl                         -> 自己松手，别在磁贴上面留一颗长红点
+/* ---------- 「等你看」：herdr 记着水位，岛只负责说出来 ---------- */
+// `turn` 每离开一次 working 就 +1，`labels["herdr.seen"]` 是你上次看它时它是第几轮
+// （跳过去、或者在那个窗格里，herdr-app 就把水位推平）。所以：
+//   blocked                -> waiting（它在等人，跟历史无关）
+//   不跑了且 turn > seen    -> unseen（跑完了你没回去看）
+//   正在跑                  -> 不标（turn 是这一轮的号，标了就是"你永远欠它一眼"）
+//   这一帧就是你站着的窗格  -> 立刻松手
 var attentionLabel = { waiting: "等你", unseen: "等你看" }
 var attentionRank = { waiting: 0, unseen: 1 }
 
-function seenUpdate(rowsIn, prev, now, ttl) {
-  var seen = {}, flags = {}
-  var old = prev || {}
-  var life = ttl > 0 ? ttl : 2 * 60 * 60 * 1000
-  for (var i = 0; i < rowsIn.length; i++) {
-    var r = rowsIn[i]
-    var key = String(r.key)
-    var was = old[key] || null
-    var since = was && was.since > 0 ? was.since : 0
-    var flag = ""
-    if (r.status === "blocked") flag = "waiting"
-    else if (r.status === "done") flag = "unseen"
-    else if (r.status === "idle" && was && (was.status === "working" || was.status === "done")) flag = "unseen"
-    // 只有「等你看」需要钉住（done 会被 herdr 收回 idle）；blocked 是活状态，
-    // 每一帧重算，批准完继续跑就该立刻不红了。
-    else if (was && was.flag === "unseen") flag = "unseen"
-    if (flag !== "" && since > 0 && now > 0 && now - since > life) flag = ""
-    if (r.focused === true) flag = ""
-    // 钉住的时间取第一次，这样 ttl 才是"从跑完那刻算起"。
-    if (flag !== "" && was && was.flag === flag && since > 0) since = was.since
-    else if (flag !== "") since = now
-    flags[key] = flag
-    seen[key] = { status: String(r.status || ""), flag: flag, since: since }
-  }
-  return { seen: seen, flags: flags }
-}
-
-// 跳过去之后别等下一次采样：本地先把这个窗格的记号抹掉。
-function markSeen(prev, key) {
-  var next = {}
-  for (var k in (prev || {})) {
-    var entry = prev[k] || {}
-    next[k] = String(k) === String(key)
-      ? { status: String(entry.status || ""), flag: "", since: 0 }
-      : entry
-  }
-  return next
-}
-
-// 全量会话 + 「等你看」标记。分组和过滤都不再碰 seen，
-// 所以搜索时不会把没显示出来的窗格的记号弄丢。
-function annotate(agents, opts) {
-  var o = opts || {}
-  var list = rows(agents, "", o.home)
-  var up = seenUpdate(list, o.seen, o.now || 0, o.ttl || 0)
+function flagsFor(rowsIn) {
+  var flags = {}
+  var list = rowsIn || []
   for (var i = 0; i < list.length; i++) {
     var r = list[i]
-    r.attention = up.flags[String(r.key)] || ""
+    var flag = ""
+    if (r.status === "blocked") flag = "waiting"
+    else if (r.unseen === true && r.status !== "working") flag = "unseen"
+    if (r.focused === true) flag = ""
+    flags[String(r.key)] = flag
+  }
+  return flags
+}
+
+// 全量会话 + 「等你看」标记。分组和过滤都不再碰标记的来源，
+// 所以搜索时不会把没显示出来的终端的记号弄丢。
+function annotate(agents, opts) {
+  var o = opts || {}
+  var list = rows(agents, "", o.home, o.focus)
+  var flags = flagsFor(list)
+  for (var i = 0; i < list.length; i++) {
+    var r = list[i]
+    r.attention = flags[String(r.key)] || ""
     r.attentionLabel = attentionLabel[r.attention] || ""
     r.atKey = attentionLabel[r.attention] === undefined ? 9 : attentionRank[r.attention]
   }
   list.sort(byUrgency)
-  return { rows: list, seen: up.seen, flags: up.flags }
+  return { rows: list, flags: flags }
 }
 
 // ListPicker 的行：按 query 过滤，出现两个以上项目时才插分组标题行
@@ -212,11 +248,12 @@ function items(rowsIn, query) {
   return out
 }
 
+// 传进来的应当是 live() 过滤后的记录（板子上数的就是板子上画的）。
 function counts(agents) {
-  var at = { blocked: 0, working: 0, done: 0, idle: 0, unknown: 0, total: 0 }
+  var at = { blocked: 0, error: 0, working: 0, done: 0, idle: 0, unknown: 0, total: 0 }
   var list = agents || []
   for (var i = 0; i < list.length; i++) {
-    var status = String((list[i] || {}).agent_status || "") || "unknown"
+    var status = String(((list[i] || {}).status || {}).state || "") || "unknown"
     if (at[status] === undefined) status = "unknown"
     at[status] += 1
     at.total += 1
@@ -233,27 +270,35 @@ function summary(agents, flags) {
   var parts = []
   if (at.blocked) parts.push(at.blocked + " 等你")
   if (unseen) parts.push(unseen + " 等你看")
+  if (at.error) parts.push(at.error + " 出错")
   if (at.working) parts.push(at.working + " 在跑")
   if (!parts.length && at.total) parts.push(at.total + " 个空闲")
   return parts.join(" · ")
 }
 
-// `herdr status --json` 里那句 `server_binary_stale`：盘上的二进制比在跑的
-// server 新。pacman/AUR 升完 herdr 时 herdr 自己不发一声，而插件各自按
-// min_herdr_version 被挡下（岛的事件戳 companion 就是这么瞎的），所以这里替它
-// 说出来。server 没在跑时不算「需重启」——那时根本没有旧进程卡着。
+// 盘上的 herdr-core 比在跑的 server 新 = 老进程还占着 socket，新特性全在盘上睡觉
+// （旧 herdr 升级就出过这件事，岛的事件插件当时静默瞎掉）。所以升完得有人说一句。
+// 输入是 AgentsAddon 拼出来的一行：`hc -V` 的输出 + TAB + `hc server status --json`。
+// server 没在跑时后半截是空的 —— 那时没有旧进程卡着，不算「需重启」。
 function parseStatus(text) {
   var none = { stale: false, client: "", server: "" }
-  var data
-  try { data = JSON.parse(String(text || "")) } catch (e) { return none }
-  if (!data || typeof data !== "object") return none
-  var client = data.client ? String(data.client.version || "") : ""
-  var server = data.server
-  if (!server || server.running !== true) return { stale: false, client: client, server: "" }
-  var upd = data.update || {}
-  return {
-    stale: upd.server_binary_stale === true || server.server_binary_stale === true,
-    client: client,
-    server: String(server.version || "")
-  }
+  var line = String(text === undefined || text === null ? "" : text)
+  var tab = line.indexOf("\t")
+  if (tab < 0) return none
+  // `hc -V` 印的是 `hc 0.1.17`（`hc` 就是 herdr-core 的软链）；只认串里那个版本号，
+  // 认不出来就当没读到 —— 拿半句 "hc" 去和 server 的版本比会假报警。
+  var client = versionOf(String(line.slice(0, tab)))
+  var server = ""
+  try {
+    var data = JSON.parse(String(line.slice(tab + 1)).trim())
+    if (data && data.version) server = String(data.version)
+  } catch (e) { return { stale: false, client: client, server: "" } }
+  return { stale: client !== "" && server !== "" && client !== server, client: client, server: server }
+}
+
+// 从一行版本输出里挑出版本号：`hc 0.1.17` / `0.1.17` / `hc 0.1.17\n` 都算，
+// 光一个词（没有数字点）不算。
+function versionOf(text) {
+  var m = String(text === undefined || text === null ? "" : text).match(/(\d+[.\d][\w.\-+]*)\s*$/)
+  return m ? m[1] : ""
 }
