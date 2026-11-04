@@ -2,26 +2,26 @@ import QtQuick
 import "../../components"
 
 // Agent 会话看板: every coding-agent session herdr is watching, the ones
-// waiting for a person first. Typing filters, Enter jumps to that pane in herdr
-// (`herdr agent focus`), R shows the tail of its terminal in the side pane, and
-// Esc closes. The list itself is `board.js` over `herdr agent list`, held by
-// AgentsAddon, so the tile and this view read the same numbers.
+// waiting for a person first. Typing filters, Enter jumps to that pane (via
+// herdr-app's `agent.focus`), R shows the tail of its terminal in the side pane,
+// and Esc closes. The list itself is `board.js` over herdr-core's own snapshot,
+// held by AgentsAddon, so the tile and this view read the same numbers.
 ListPicker {
   id: board
   required property var usage
   readonly property var theme: board.host.theme
 
-  placeholder: "搜索会话（名称 / 目录 / 窗格）"
-  // 盘上装了新 herdr 而 server 还旧时，插件会静默失灵（事件戳一断，看板就只好靠
-  // 定时轮询），所以这句排在最前头。
-  hint: [usage.herdrStale, usage.boardSummary]
+  placeholder: "搜索会话（名称 / 目录 / 终端）"
+  // 盘上装了新 herdr-core 而 server 还旧时，新代码全在盘上睡觉（旧进程占着 socket），
+  // 所以这句排在最前头；跳不过去的那句只在你刚按过 Enter 后亮一下。
+  hint: [usage.herdrStale, usage.focusNote, usage.boardSummary]
     .filter(function(part) { return part !== "" })
     .concat("Enter 跳过去 · R 读输出").join(" · ")
-  emptyText: usage.herdr === ""
+  emptyText: usage.hc === ""
     // Nothing to ask: say what would make this view say something.
-    ? "没有 herdr，所以看不到会话。在 herdr 里跑起 agent 再开一次。"
+    ? "没有 herdr-core（`hc`），所以看不到会话。装好它、在 herdr 里跑起 agent 再开一次。"
     : usage.boardError !== "" ? usage.boardError
-      : usage.boardFetchedAt === 0 ? "正在读取 herdr…"
+      : usage.boardFetchedAt === 0 ? "正在问 herdr-core…"
         : board.query !== "" ? "没有匹配的会话" : "herdr 里没有 agent 会话"
   rowHeight: 46
   visibleRows: 8
@@ -151,8 +151,8 @@ ListPicker {
         font.weight: Font.Medium
       }
 
-      // Where it runs, which pane Enter focuses, and herdr's own mark for the
-      // pane the user is standing in.
+      // Where it runs (herdr 的「空间 / 页」标签), which terminal Enter focuses,
+      // and herdr's own mark for the pane the user is standing in.
       Text {
         anchors.left: name.left
         anchors.right: status.left
@@ -161,7 +161,7 @@ ListPicker {
         anchors.verticalCenterOffset: 10
         visible: !row.isHeader
         text: [String(entry.folder || ""), String(board.usage.branches[String(entry.cwd || "")] || ""),
-          String(entry.pane || ""), entry.focused === true ? "当前" : ""]
+          String(entry.where || ""), entry.focused === true ? "当前" : ""]
           .filter(function(part) { return part !== "" }).join("  ·  ")
         elide: Text.ElideMiddle
         color: row.faint

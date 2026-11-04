@@ -152,9 +152,9 @@ Addon {
   // ---------- 会话：what herdr is watching ----------
   //
   // Which agent sessions are live, and which of them are waiting for a person.
-  // `herdr agent list` answers in about 4ms, so this can ask often; board.js
-  // turns its answer into rows, and board.test.mjs covers that reducer without a
-  // running shell.
+  // 数据源只有 herdr-core（`hc`）：`hc events --json` 的第一行就是全量快照（实测
+  // 4ms 到），所以可以常问；board.js 把那份快照约成行（字段名就是 herdr-core 自己的
+  // 字段名，中间没有适配层），board.test.mjs 不带图形界面测那个约的过程。
   property var boardList: []
   property var boardRows: []
   // 视图直接画这个：分组标题行也在里面（多于一个项目时才有标题）。
@@ -168,17 +168,23 @@ Addon {
   property bool readRunning: false
   // Filled in once by `command -v`: an island on a machine without herdr says
   // so instead of showing an empty board. Probed by shell because this Qt has
-  // no Qt.file (same reason as InputMethodAddon).
-  property string herdr: ""
-  // 盘上的 herdr 二进制比在跑的 server 新时的一句话（空串 = 没事）。herdr 升完
-  // 自己不提示，而插件会按各自的 min_herdr_version 静默被闸（岛的事件戳 companion
-  // 首当其冲），所以得有人说出来。见 board.js 的 parseStatus。
+  // no Qt.file (same reason as InputMethodAddon). 两个二进制各管一事：`hc`（就是
+  // herdr-core 的软链）管清单和读屏，`herdr-app` 管把焦点挪到那个窗格上。
+  property string hc: ""
+  property string herdrApp: ""
+  // herdr-app 报的「你正站在哪个终端」，只用来抹掉那一行的「等你看」。
+  property string focusAddr: ""
+  // 盘上的 herdr-core 比在跑的 server 新时的一句话（空串 = 没事）：老进程还占着
+  // socket，新东西全在盘上睡觉，而升级本身不发一声。见 board.js 的 parseStatus。
   property string herdrStale: ""
-  readonly property bool boardReady: herdr !== "" && boardFetchedAt > 0
+  // 跳过去没跳成的一句话（herdr-app 没开窗时 agent.focus 无从下手）。
+  property string focusNote: ""
+  readonly property bool boardReady: hc !== "" && boardFetchedAt > 0
   readonly property string boardSummary: Board.summary(boardList, boardFlags)
-  // 磁贴上的红点：等你处理的 + 跑完了你还没回去看的。
+  // 磁贴上的红点：等你处理的（blocked）、跑崩了的，和跑完了你还没回去看的。
   readonly property int boardWaiting: {
-    var n = Board.counts(agentUsage.boardList).blocked
+    var at = Board.counts(agentUsage.boardList)
+    var n = at.blocked + at.error
     for (var k in agentUsage.boardFlags) if (agentUsage.boardFlags[k] === "unseen") n += 1
     return n
   }
@@ -186,9 +192,9 @@ Addon {
   // 一次批量问完、只在板子开着时问、结果整块换新，所以它不会变成每秒的子进程雨。
   property var branches: ({})
   property string branchKey: ""
-  // 「等你看」的记性（{ 窗格: {status, flag, since} }）。每帧采样整块换新，
-  // 所以它只是个快照；真正钉住它的是 herdr 的事件戳（见下面 stampView）。
-  property var boardSeen: ({})
+  // 「等你看」的标记（{ 终端地址: "waiting"|"unseen"|"" }）。水位由 herdr 自己记
+  // （labels["herdr.seen"]：你上次看它时它是第几轮），岛不再存历史，所以这里
+  // 只剩当前这一帧算出来的标记。
   property var boardFlags: ({})
 
   // board.js tags a row "urgent" / "accent" / "muted"; only the theme owns
@@ -204,53 +210,96 @@ Addon {
   // Where herdr lives, resolved once by the shell: this Qt has no Qt.file, so
   // `command -v` is how the island learns a binary exists at all.
   Process {
-    id: herdrFinder
-    command: ["sh", "-c", "command -v herdr 2>/dev/null || true"]
+    id: binFinder
+    command: ["sh", "-c", 'printf "%s\\t%s\\n" "$(command -v hc 2>/dev/null)" "$(command -v herdr-app 2>/dev/null)"']
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: {
-        var path = String(text).trim()
-        agentUsage.herdr = path.indexOf("/") === 0 ? path : ""
+        var parts = String(text).trim().split("\t")
+        var core = String(parts[0] || "")
+        var app = String(parts[1] || "")
+        agentUsage.hc = core.indexOf("/") === 0 ? core : ""
+        agentUsage.herdrApp = app.indexOf("/") === 0 ? app : ""
       }
     }
     Component.onCompleted: running = true
   }
 
+  // 给 shell 拼命令用的引号：路径里有空格或单引号也不至于变成别人的参数。
+  function shellQuote(path) { return "'" + String(path).replace(/'/g, "'\\''") + "'" }
+
+  // 一次板子的读取 = 全量快照的一行。`hc events` 是个订阅，不会因为读够一行就自己走
+  // （实测拖到 15 秒才死），所以拿 timeout 掐它：快照 4ms 就到，那 0.4 秒只是等它断气。
+  // 焦点不拼在这一行里（printf + "$()" 那种引号泥坑正是 qmllint 报 [syntax] 把整个
+  // 插件带倒的地方），herdr-app 另有一个 10ms 的进程去问。
+  function boardCommand() {
+    if (agentUsage.hc === "") return ""
+    return "timeout 0.4 " + agentUsage.shellQuote(agentUsage.hc) + " events --json 2>/dev/null | head -1"
+  }
+
+  // 常驻事件订阅的命令体（写成函数，不拼进绑定里）。
+  function eventCommand() {
+    if (agentUsage.hc === "") return ""
+    return agentUsage.shellQuote(agentUsage.hc) + " events --json 2>/dev/null"
+  }
+
   // Its answer is one JSON line, so a line parser is enough; `command` binds to
-  // `herdr` and re-evaluates as soon as the finder above has named it.
+  // `hc` and re-evaluates as soon as the finder above has named it.
   Process {
     id: boardRead
-    command: [agentUsage.herdr, "agent", "list"]
+    command: ["sh", "-c", agentUsage.boardCommand()]
     stdout: SplitParser { onRead: function(line) { agentUsage.takeBoard(line) } }
     onExited: agentUsage.boardLoading = false
   }
 
   function refreshBoard(force) {
-    if (agentUsage.herdr === "" || boardRead.running) return
+    if (agentUsage.hc === "" || boardRead.running) return
     // While the board is on screen it tracks herdr; every other time a five
-    // second glance is plenty for a 4ms command.
+    // second glance is plenty for a socket read.
     var every = agentUsage.host && agentUsage.host.view === "sessions" ? 1500 : 5000
     if (!force && agentUsage.boardFetchedAt > 0
       && Date.now() - agentUsage.boardFetchedAt < every) return
     agentUsage.boardError = ""
     agentUsage.boardLoading = true
+    if (agentUsage.herdrApp !== "" && !focusRead.running) focusRead.running = true
     boardRead.running = true
   }
 
+  // 你正站在哪个终端：herdr-app 报（实测 10ms），只用来抹掉那一行的「等你看」。
+  // 没开窗时它 0ms 就退（rc=2，stderr 一句 no Herdr window），不会顺手把 GUI 拉起来。
+  Process {
+    id: focusRead
+    command: [agentUsage.herdrApp, "status"]
+    stdout: StdioCollector { id: focusOut; waitForEnd: true }
+    onExited: function(code) {
+      var addr = ""
+      if (code === 0) {
+        try { addr = String(JSON.parse(String(focusOut.text || "")).agent || "") } catch (e) { addr = "" }
+      }
+      if (addr === agentUsage.focusAddr) return
+      agentUsage.focusAddr = addr
+      agentUsage.recompute()
+    }
+  }
+
   function takeBoard(line) {
-    var list = Board.parseList(line)
-    agentUsage.boardList = list
-    // 一次算完：全量行 + 「等你看」标记。标记只在这里推进，视图搜索不碰它。
-    var out = Board.annotate(list, {
-      home: String(Quickshell.env("HOME") || ""),
-      seen: agentUsage.boardSeen, now: Date.now(), ttl: 2 * 60 * 60 * 1000
-    })
-    agentUsage.boardSeen = out.seen
+    var text = String(line || "")
+    // 半截 JSON（被 timeout 掐断的）和事件流的变化行都不算答案：留着上一帧。
+    // 「server 在跑但一个 agent 都没有」才是真答案，所以这里只判形不判空。
+    if (!Board.parses(text)) return
+    agentUsage.boardList = Board.live(Board.parseList(text))
+    agentUsage.boardFetchedAt = Date.now()
+    agentUsage.recompute()
+    agentUsage.refreshBranches()
+  }
+
+  // 行与标记的唯一计算点：快照到了算一次，焦点到了也算一次（焦点只 10ms，不能让
+  // 「你正看着它」等到下一个 1.5 秒）。
+  function recompute() {
+    var out = Board.annotate(agentUsage.boardList, { home: String(Quickshell.env("HOME") || ""), focus: agentUsage.focusAddr })
     agentUsage.boardFlags = out.flags
     agentUsage.boardRows = out.rows
     agentUsage.boardItems = Board.items(out.rows, "")
-    agentUsage.boardFetchedAt = Date.now()
-    agentUsage.refreshBranches()
   }
 
   // 视图的搜索走这里：过滤发生在已经带标记的行上，所以搜一下不会把
@@ -258,31 +307,41 @@ Addon {
   function itemsFor(query) { return Board.items(agentUsage.boardRows, String(query || "")) }
 
   // Jump to that pane and get out of the way: the point is the agent, not the
-  // island. No focus handoff needed - herdr answers over its own socket, so the
-  // pane comes forward even though the island had the keyboard.
+  // island. 只有 herdr-app 能干这事 —— 清单和读屏走 herdr-core 的 socket，但把焦点
+  // 挪过去是窗口的活，所以没开窗时只能说一句（没开窗 = 1ms 就退，不会顺手把 GUI 拉起来）。
   function focusRow(row) {
-    if (!row || String(row.pane || "") === "" || agentUsage.herdr === "") return
+    var key = row ? String(row.pane || "") : ""
+    if (key === "") return
+    if (agentUsage.herdrApp === "") { agentUsage.focusNote = "跳不过去：没有 herdr-app"; return }
     agentUsage.host.view = "rest"
-    agentUsage.boardSeen = Board.markSeen(agentUsage.boardSeen, String(row.key))
-    focusProc.command = [agentUsage.herdr, "agent", "focus", String(row.pane)]
+    agentUsage.focusNote = ""
+    focusProc.command = [agentUsage.herdrApp, "do", "agent.focus", "--terminal", key]
     focusProc.running = true
   }
-  Process { id: focusProc }
+  Process {
+    id: focusProc
+    stderr: StdioCollector { id: focusErr; waitForEnd: true }
+    onExited: function(code) {
+      if (code === 0) { agentUsage.focusNote = ""; return }
+      var why = String(focusErr.text || "").trim().split("\n").filter(function(l) { return l !== "" }).slice(-1)[0]
+      if (/no Herdr window/.test(why)) why = "herdr-app 没在跑"
+      agentUsage.focusNote = "跳不过去" + (why !== "" ? "：" + why : "")
+    }
+  }
 
-  // What one session is sitting on, read off herdr's own snapshot of its pane:
-  // that works for any harness and needs no session-file parsing. `--source
-  // visible` is the one read that always answers - measured here, a *working*
-  // pane replies `{"error":{"code":"agent_not_idle"}}` (exit 1) to a scrollback
-  // read, because herdr can only scroll an alternate screen once the agent has
-  // stopped, while the current screen is available either way. The current
-  // screen is also the useful one on a board: it shows the prompt waiting.
+  // What one session is sitting on, read off herdr-core's own picture of its
+  // pane: that works for any harness and needs no session-file parsing. `hc read`
+  // answers while the agent is working too (the old TUI replied
+  // `{"error":{"code":"agent_not_idle"}}` to a scrollback read, because it could
+  // only scroll an alternate screen once the agent stopped). The current screen
+  // is also the useful one on a board: it shows the prompt waiting.
   function readRow(row) {
-    if (!row || String(row.pane || "") === "" || agentUsage.herdr === "" || readProc.running) return
+    var key = row ? String(row.pane || "") : ""
+    if (key === "" || agentUsage.hc === "" || readProc.running) return
     agentUsage.readFor = String(row.key)
     agentUsage.readText = ""
     agentUsage.readRunning = true
-    readProc.command = [agentUsage.herdr, "agent", "read", String(row.pane),
-      "--source", "visible", "--format", "text"]
+    readProc.command = [agentUsage.hc, "read", key]
     readProc.running = true
   }
 
@@ -296,36 +355,69 @@ Addon {
     }
   }
 
-  // 事件驱动：companion/herdr-agent-stamp 那个 herdr 插件在 agent 状态变化、
-  // 窗格增删、焦点切换时写一个戳文件，我们看到它变了就去问一次 —— 常态下
-  // 一次轮询都不用。底下两个 Timer 只是保险（戳文件丢了/插件被禁用时仍会更新）。
-  readonly property string stampFile: (String(Quickshell.env("XDG_STATE_HOME")
-    || (String(Quickshell.env("HOME") || "") + "/.local/state")))
-    + "/omarchy/island-agent-stamp/changed"
-  FileView {
-    id: stampView
-    path: agentUsage.stampFile
-    watchChanges: true
-    onFileChanged: reload()
-    onTextChanged: agentUsage.refreshBoard(true)
+  // 事件驱动：订阅 `hc events`。它的第一行就是全量快照（直接当第一帧，岛一上来就有
+  // 东西），之后每行是一次变化 —— 收到就重新取一次全量（900ms 内合并，agent 刷屏时
+  // 不会变成进程雨）。这替掉了原先挂在 herdr 插件上写戳文件的把戏：herdr-app 只有
+  // mods，没有插件系统，而核心自己就推事件。底下两个 Timer 只是保险。
+  Process {
+    id: eventStream
+    command: ["sh", "-c", "timeout 3600 " + agentUsage.eventCommand()]
+    running: agentUsage.hc !== ""
+    stdout: SplitParser { onRead: function(line) { agentUsage.onEvent(line) } }
+    // server 没起、或者 `timeout 3600` 到期，都会走到这里；退避着重试，别每秒一个进程。
+    onExited: function() { if (agentUsage.hc !== "") streamRetry.restart() }
   }
 
-  // 一次 `herdr status --json` 问出两件事：server 在跑什么版本、盘上装的是什么
-  // 版本。版本只在升级那天会变，所以一分钟一次足够（它只走一次 socket）。
+  function onEvent(line) {
+    if (Board.parses(line)) agentUsage.takeBoard(line) // 第一行就是全量
+    else wakeTimer.restart()
+  }
+
+  property int streamFails: 0
+  Timer {
+    id: wakeTimer
+    interval: 900
+    onTriggered: agentUsage.refreshBoard(true)
+  }
+  Timer {
+    id: streamRetry
+    interval: Math.min(60000, 3000 * (1 << Math.min(4, agentUsage.streamFails)))
+    onTriggered: { agentUsage.streamFails += 1; eventStream.running = true }
+  }
+
+  // 两件事两个进程：server 在跑什么版本、盘上装的是什么版本（`hc` 就是 herdr-core
+  // 的软链，所以 `hc -V` 是盘上版）。不拼成一条带引号的 shell —— 那正是上面栽过的地方。
+  property string coreVer: ""
+  property string serverJson: ""
+
   function refreshStatus() {
-    if (agentUsage.herdr === "" || statusProc.running) return
-    statusProc.command = [agentUsage.herdr, "status", "--json"]
+    if (agentUsage.hc === "" || statusProc.running || verRead.running) return
+    verRead.running = true
     statusProc.running = true
+  }
+  // 两条回答拼成 Board.parseStatus 认的那一行（它按 TAB 分两半）。
+  function applyStatus() {
+    var s = Board.parseStatus(agentUsage.coreVer + "\t" + agentUsage.serverJson)
+    agentUsage.herdrStale = s.stale
+      ? "herdr-core 需重启：server " + s.server + " → 盘上 " + s.client : ""
+  }
+  Process {
+    id: verRead
+    command: [agentUsage.hc, "-V"]
+    stdout: StdioCollector { id: verOut; waitForEnd: true }
+    onExited: function(code) {
+      agentUsage.coreVer = code === 0 ? String(verOut.text || "").trim() : ""
+      agentUsage.applyStatus()
+    }
   }
   Process {
     id: statusProc
+    command: [agentUsage.hc, "server", "status", "--json"]
     stdout: StdioCollector { id: statusOut; waitForEnd: true }
+    // 问不成就算没事：看板上不该多出一条说不清的错。
     onExited: function(code) {
-      // 问不成就算没事：看板上不该多出一条说不清的错。
-      if (code !== 0) { agentUsage.herdrStale = ""; return }
-      var s = Board.parseStatus(String(statusOut.text || ""))
-      agentUsage.herdrStale = s.stale
-        ? "herdr 需重启：server " + s.server + " → 盘上 " + s.client : ""
+      agentUsage.serverJson = code === 0 ? String(statusOut.text || "") : ""
+      agentUsage.applyStatus()
     }
   }
 
@@ -367,11 +459,11 @@ Addon {
     }
   }
 
-  // 保险：20 秒一次（herdr 挂了、或者事件插件被关掉时看板不至于冻住）。
+  // 保险：20 秒一次（事件流断了、或者 server 重启时看板不至于冻住）。
   Timer {
     interval: 20000
     repeat: true
-    running: agentUsage.herdr !== ""
+    running: agentUsage.hc !== ""
     triggeredOnStart: true
     onTriggered: agentUsage.refreshBoard(false)
   }
@@ -379,15 +471,15 @@ Addon {
   Timer {
     interval: 3000
     repeat: true
-    running: agentUsage.herdr !== "" && agentUsage.host.view === "sessions"
+    running: agentUsage.hc !== "" && agentUsage.host.view === "sessions"
     triggeredOnStart: false
     onTriggered: agentUsage.refreshBoard(true)
   }
-  // herdr 自身的版本差：一分钟一次，启动时立刻问一次（`herdr` 路径到位就开始了）。
+  // herdr-core 自身的版本差：一分钟一次，启动时立刻问一次（`hc` 路径到位就开始了）。
   Timer {
     interval: 60000
     repeat: true
-    running: agentUsage.herdr !== ""
+    running: agentUsage.hc !== ""
     triggeredOnStart: true
     onTriggered: agentUsage.refreshStatus()
   }

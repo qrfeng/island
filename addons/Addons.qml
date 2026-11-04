@@ -139,7 +139,7 @@ Item {
       ] },
     { id: "agents", name: "Agent", icon: "\uf201", color: "#30d158", default: true,
       source: "agents/AgentsAddon.qml",
-      description: "编程 agent 的会话看板与已用 tokens（herdr 在跑时看板才有内容）",
+      description: "编程 agent 的会话看板与已用 tokens（herdr-core 在跑时看板才有内容）",
       options: [
         { key: "refresh", label: "刷新", detail: "视图打开时重新读取数据的频率",
           type: "popup", default: "15 minutes", choices: [

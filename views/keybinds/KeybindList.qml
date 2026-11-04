@@ -7,7 +7,7 @@ import "../../components"
 // keystroke does.
 //
 // A key is offered to three owners, outermost first: Hyprland (it sees the
-// SUPER chords first), then ghostty (its own `keybind` entries), then herdr
+// SUPER chords first), then ghostty (its own `keybind` entries), then the herdr
 // running inside that window. Omarchy's own list only describes the first
 // layer, which is why this view reads two sources:
 //
@@ -17,7 +17,7 @@ import "../../components"
 //   * `omarchy-keybinds list` (the meviusisback.keybinds plugin) - the two
 //     read-only layers inside the terminal window, and which of their chords
 //     never reach the layer that declared them (`shadowed_by`, shown DEAD).
-//     Parsing ghostty's CLI and herdr's [keys] table here would mean a second,
+//     Parsing ghostty's CLI and the herdr key table here would mean a second,
 //     worse copy of rules that plugin already owns; its rows also carry
 //     `managed_by`, which is exactly the "another file owns this" flag. If that
 //     plugin is not installed the command finds nothing and this view is
@@ -173,7 +173,7 @@ ListPicker {
   onTabChanged: applyFilter()
   onChosen: function(entry) { run(entry) }
   // Both layers are read fresh on every open, because bindings change while the
-  // island is closed (a ghostty reload, a herdr config edit). Reading them the
+  // island is closed (a ghostty reload, a herdr-app keys.json edit). Reading them the
   // instant the panel opens is what made opening this view the slowest one:
   // the two scripts finish while the morph is running and all ~400 rows are
   // rebuilt on the animation's worst frame. So the first read happens when the
@@ -230,7 +230,7 @@ ListPicker {
   }
 
   // The terminal layers. Best-effort by design: no keybinds plugin, no ghostty
-  // installed, or herdr without a config all end here with an empty list.
+  // installed, or no herdr config at all end here with an empty list.
   Process {
     id: layerLoader
     command: ["bash", "-c", "command -v omarchy-keybinds >/dev/null 2>&1 && omarchy-keybinds list 2>/dev/null || true"]
@@ -350,12 +350,12 @@ ListPicker {
       return []
     }
     var rows = (model && model.active) || []
-    // herdr lists its prefix as a binding of its own (`prefix = "ctrl+space"`),
-    // so a `prefix+shift+o` row can show what to actually press instead of the
-    // word PREFIX.
+    // 旧 TUI 把 prefix 键当一条自己的绑定报（`prefix = "ctrl+space"`），新
+    // herdr-app 的 keys.json 里没有这个概念了；两边都读，这样一行 `prefix+shift+o`
+    // 能显示出真正要按的东西而不是一个 PREFIX 词。
     var prefix = []
     rows.forEach(function(row) {
-      if (row.herdr_action === "prefix") prefix = keyCaps(row.key)
+      if (row.herdr_action === "prefix" || row.herdr_app_action === "prefix") prefix = keyCaps(row.key)
     })
     // Category metadata for this view's tabs: the plugin's labels/order, plus an
     // index of the Hyprland rows so the script's rows can be labelled too.
@@ -404,8 +404,12 @@ ListPicker {
     rows.forEach(function(row) {
       // Hyprland and island rows come from Omarchy's own list; only the layers
       // inside the terminal window come from here.
-      if (row.layer !== "terminal" && row.layer !== "herdr" && row.layer !== "pi") return
-      var layer = row.layer === "herdr" ? "herdr" : (row.layer === "pi" ? "pi" : "ghostty")
+      if (row.layer !== "terminal" && row.layer !== "herdr" && row.layer !== "herdr-app"
+        && row.layer !== "pi") return
+      // 后端把新 herdr-app 那层叫 "herdr-app"，旧 TUI 那层叫 "herdr"；对读的人
+      // 来说它们是同一层（窗口里真正按得到的键），所以显示名统一用 herdr。
+      var layer = (row.layer === "herdr" || row.layer === "herdr-app")
+        ? "herdr" : (row.layer === "pi" ? "pi" : "ghostty")
       var herdr = layer === "herdr"
       var dead = String(row.shadowed_by || "")
       var unbound = row.status === "disabled"

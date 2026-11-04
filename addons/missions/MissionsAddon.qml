@@ -187,38 +187,52 @@ Addon {
 
   // ---------- the pane that owns it ----------
 
-  // `ownerSessionId` is a pi session file path, which is exactly what
-  // `herdr agent list` calls that pane's `agent_session.value` - so the jump
-  // needs no session parsing, just one lookup. Asked on click only: it is a 4ms
-  // command, but a mission list is no reason to poll herdr in the background.
-  property string herdr: ""
+  // `ownerSessionId` 是 pi 的会话文件路径，尾上那个 uuid 就是会话 id，而
+  // herdr-core 把 agent 的命令行存进 `foreground.argv`（pi 写的是
+  // `--session <uuid>`）—— 所以跳转不需要读会话文件，一次查找就够。只在点击时问：
+  // 拿一份全量快照只要 4ms，但 mission 列表不是背地轮询 herdr 的理由。
+  property string hc: ""
+  property string herdrApp: ""
   Process {
     id: herdrFinder
-    command: ["sh", "-c", "command -v herdr 2>/dev/null || true"]
+    command: ["sh", "-c", 'printf "%s\\t%s\\n" "$(command -v hc 2>/dev/null)" "$(command -v herdr-app 2>/dev/null)"']
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: {
-        var path = String(text).trim()
-        missionBoard.herdr = path.indexOf("/") === 0 ? path : ""
+        var parts = String(text).trim().split("\t")
+        var core = String(parts[0] || "")
+        var app = String(parts[1] || "")
+        missionBoard.hc = core.indexOf("/") === 0 ? core : ""
+        missionBoard.herdrApp = app.indexOf("/") === 0 ? app : ""
       }
     }
     Component.onCompleted: running = true
   }
 
+  // `hc events` 是个订阅，读够一行不会自己走（实测拖到 15 秒），所以拿 timeout 掐。
+  readonly property string snapCmd: missionBoard.hc === "" ? "" : (
+    "timeout 0.4 '" + missionBoard.hc + "' events --json 2>/dev/null | head -1")
+
   property string jumpFor: ""
   Process {
     id: paneLookup
-    command: [missionBoard.herdr, "agent", "list"]
+    command: ["sh", "-c", missionBoard.snapCmd]
     stdout: StdioCollector { id: paneOut; waitForEnd: true }
     onExited: missionBoard.paneFound(String(paneOut.text || ""))
   }
-  Process { id: focusProc }
+  Process {
+    id: focusProc
+    stderr: StdioCollector { id: focusErr; waitForEnd: true }
+    onExited: function(code) {
+      if (code !== 0) missionBoard.say("跳不过去：" + String(focusErr.text || "").trim().split("\n").slice(-1)[0])
+    }
+  }
 
   function jump(m) {
     var session = String(m && m.ownerSessionId || "")
     if (session === "") { missionBoard.say("这条 mission 没记会话"); return }
-    if (missionBoard.herdr === "") { missionBoard.say("这台机器上没有 herdr"); return }
-    if (paneLookup.running) return
+    if (missionBoard.hc === "") { missionBoard.say("这台机器上没有 herdr-core"); return }
+    if (missionBoard.snapCmd === "" || paneLookup.running) return
     missionBoard.jumpFor = session
     paneLookup.running = true
   }
@@ -226,27 +240,33 @@ Addon {
   function paneFound(line) {
     var session = missionBoard.jumpFor
     missionBoard.jumpFor = ""
+    var m = String(session).match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i)
+    var want = m ? m[0] : ""
     var pane = ""
     try {
-      var agents = (JSON.parse(line).result || {}).agents || []
-      for (var i = 0; i < agents.length; ++i) {
-        var owned = agents[i].agent_session || {}
-        if (String(owned.value || "") !== session) continue
-        pane = String(agents[i].pane_id || "")
-        break
+      var data = JSON.parse(String(line || ""))
+      var list = (data && Array.isArray(data.terminals)) ? data.terminals : []
+      for (var i = 0; i < list.length; ++i) {
+        var t = list[i] || {}
+        if (String(t.state || "") !== "live") continue
+        var argv = (t.foreground || {}).argv || []
+        for (var j = 0; j < argv.length; ++j) {
+          if (String(argv[j]).indexOf(want) !== -1) { pane = String(t.address || ""); break }
+        }
+        if (pane !== "") break
       }
     } catch (e) {
       pane = ""
     }
-    if (pane === "") {
+    if (want === "" || pane === "") {
       missionBoard.say("herdr 里没在跑这个会话，多半已经结束了")
       return
     }
-    // Out of the way: the point is the agent's pane, not the island. herdr answers
-    // over its own socket, so the pane comes forward even though the island had
-    // the keyboard.
+    if (missionBoard.herdrApp === "") { missionBoard.say("跳不过去：没有 herdr-app"); return }
+    // Out of the way: the point is the agent's pane, not the island. 挪焦点是
+    // herdr-app（窗口）的活，herdr-core 只管清单和读屏。
     missionBoard.host.view = "rest"
-    focusProc.command = [missionBoard.herdr, "agent", "focus", pane]
+    focusProc.command = [missionBoard.herdrApp, "do", "agent.focus", "--terminal", pane]
     focusProc.running = true
   }
 

@@ -15,11 +15,13 @@ function parseList(text) {
   return []
 }
 
-// 「这句话到底是不是一份 herdr 的答案」：被 timeout 掐断的半截 JSON 和
-// 「server 在跑，但一个 agent 都没有」是两回事，前者要留着上一帧。
+// 「这句话是一份终端清单吗」：被 timeout 掐断的半截 JSON、和 `hc events` 变化行
+// 那种 `{jsonrpc,method,params}` 都是 false —— 拿一行变化当快照会把整块板子擦空。
+// 「server 在跑，但一个 agent 都没有」（`{"terminals":[]}`）才是真答案。
 function parses(text) {
   var data = readJson(text)
-  return data !== null && typeof data === "object"
+  if (Array.isArray(data)) return true
+  return !!(data && Array.isArray(data.terminals))
 }
 
 function readJson(text) {

@@ -36,6 +36,10 @@ assert.equal(board.parseList(JSON.stringify(term())).length, 1)
 assert.equal(board.parses('{"terminals":['), false)
 assert.equal(board.parses('{"terminals":[]}'), true)
 assert.equal(board.parses(""), false)
+// 事件流的变化行长得也像 JSON，但它不是一份清单：拿它当快照会把板子擦空。
+assert.equal(board.parses(JSON.stringify({
+  jsonrpc: "2.0", method: "event", params: { terminal: "t2d", type: "foreground", data: { address: "t2d" } }
+})), false)
 
 // ---------- live: what earns a row ----------
 assert.deepEqual(board.live([term({ address: "a" }), term({ address: "b", state: "finished" })]).map(t => t.address), ["a"])

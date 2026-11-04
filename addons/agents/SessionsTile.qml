@@ -13,14 +13,15 @@ CcTile {
   // nerd font here has no session glyph whose shape I could confirm, so this
   // stays plain text like the calculator tile's "=".
   icon: ">"
-  available: usage.herdr !== ""
+  available: usage.hc !== ""
   checked: usage.boardWaiting > 0
-  title: usage.herdr === "" ? "Agent 会话"
+  title: usage.hc === "" ? "Agent 会话"
     : usage.boardWaiting > 0 ? String(usage.boardWaiting) + " 个 agent 等你" : "Agent 会话"
-  // 盘上装了新 herdr 而 server 还旧 = 插件静默被闸，值得在磁贴上一眼看见；
+  // 盘上装了新 herdr-core 而 server 还旧 = 新代码全在盘上睡觉，值得在磁贴上一眼看见；
   // 具体版本差到看板里看（那里空间大）。
-  subtitle: usage.herdr === "" ? "未安装 herdr"
-    : usage.herdrStale !== "" ? "herdr 需重启"
-      : usage.boardSummary !== "" ? usage.boardSummary : "没有会话"
+  subtitle: usage.hc === "" ? "未安装 herdr-core"
+    : usage.herdrStale !== "" ? "herdr-core 需重启"
+      : usage.focusNote !== "" ? usage.focusNote
+        : usage.boardSummary !== "" ? usage.boardSummary : "没有会话"
   onClicked: usage.host.view = "sessions"
 }

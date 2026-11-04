@@ -150,7 +150,7 @@ Item {
       // The board is the other half of this addon: same subject, other
       // question. (The board carries the matching tab strip back here.)
       Text {
-        text: usage.herdr === "" ? "" : "会话 ›"
+        text: usage.hc === "" ? "" : "会话 ›"
         color: boardLink.containsMouse ? "#ffffff" : view.theme.muted
         font.family: view.theme.textFontFamily
         font.pixelSize: view.theme.px(12)

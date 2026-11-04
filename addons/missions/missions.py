@@ -238,9 +238,10 @@ def snapshot(store, done_days=7, limit=40):
             "tokens": token_total(record),
             "runList": run_list(record),
             "state": state_summary(state_path(path)),
-            # A pi session file path - the same string `herdr agent list` reports
-            # as that pane's `agent_session.value`, which is how the view offers a
-            # jump without parsing session logs.
+            # A pi session file path, whose tail is the session uuid. herdr-core
+            # keeps the agent's own command line in `foreground.argv` (pi writes
+            # `--session <uuid>`), which is how the view offers a jump without
+            # parsing session logs.
             "ownerSessionId": str(record.get("ownerSessionId") or ""),
             "openDecisionIds": open_ids,
             "labels": [str(x) for x in (record.get("labels") or [])],
