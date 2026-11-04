@@ -10,8 +10,8 @@ import "board.js" as Board
 // collectors only count a Pi session that ran on an Anthropic provider (they
 // answer "did this spend my Claude subscription"), so a Pi session on any
 // other endpoint counted as nothing. The collector beside this file reads the
-// sessions themselves - Pi's and Claude Code's, both of which write their turn
-// usage to disk - and writes an Omarchy usage record for Pi alongside the
+// sessions themselves - Pi writes its turn usage to disk - and writes an
+// Omarchy usage record for Pi alongside the
 // ones `omarchy agent usage update` writes, which is what feeds this addon and
 // Omarchy's own Agents panel alike; here it also prints what the view draws.
 //

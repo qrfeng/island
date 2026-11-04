@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Agent usage: Pi and Claude Code token figures, plus everything else Omarchy records.
+"""Agent usage: token figures for the coding agents on this machine, plus everything else Omarchy records.
 
 Pi writes no usage record anywhere but its session transcripts, and Omarchy's
 own collectors only count a Pi session when it ran on an Anthropic provider
@@ -16,12 +16,12 @@ It plays both roles Omarchy's Agents panel is built around:
              and Fireworks - into one line of JSON on stdout, reduced to what
              the island draws. That line is the addon's whole data contract.
 
-Pi and Claude Code are both read from their own transcripts, so both tabs are
-local and instant: Claude Code writes the same shape of transcript to
-~/.claude/projects/<folder>/<session>.jsonl (its turns are `type: "assistant"`
-and its usage keys are snake_case), so `scan_sessions` takes either dialect.
-Claude Code's authoritative figures live behind `claude auth` and a network
-call, but the token counts are in the files, which is what the panel draws.
+The figures come off the transcripts, so the tab is local, instant, and needs
+no login. Claude Code used to be counted the same way until it left this
+machine (2026-11-04), and its entry came out of LOCAL_AGENTS with it; the
+dialect it wrote (`type: "assistant"`, snake_case usage) is still accepted
+below, because taking a shape in costs one tuple entry and any transcript that
+shape should still add up.
 
 Costs in the transcripts are US dollars, what the endpoints bill in; --rate
 carries a USD->CNY figure into the `costCny` fields the island draws, so the
@@ -43,7 +43,7 @@ carry usage are
 Pi:     {"type":"message","timestamp":"...","message":{"role":"assistant",
  "provider":"...","model":"...","usage":{"input":N,"output":N,
  "cacheRead":N,"cacheWrite":N,"totalTokens":N,"cost":{"total":N}}}}
-Claude: {"type":"assistant","timestamp":"...","cwd":"...","uuid":"...",
+Claude Code wrote {"type":"assistant","timestamp":"...","cwd":"...","uuid":"...",
  "message":{"role":"assistant","model":"...","usage":{"input_tokens":N,
  "output_tokens":N,"cache_read_input_tokens":N,
  "cache_creation_input_tokens":N}}}
@@ -63,8 +63,6 @@ from typing import Any
 # Session roots: Pi's, and omp's, which writes the same format (Omarchy's own
 # collectors read these two together).
 SESSION_ROOTS = ["~/.pi/agent/sessions", "~/.omp/agent/sessions"]
-# Claude Code keeps one file per session under a folder named after its cwd.
-CLAUDE_ROOTS = ["~/.claude/projects"]
 RECENT_DAYS = 7
 
 
@@ -102,8 +100,9 @@ def local_day_of(raw: Any) -> str:
 def pick(source: dict, *keys: str) -> Any:
   """The first key present in a usage block.
 
-  Pi spells these `input`, Claude Code `input_tokens`, and older transcripts
-  `inputTokens`; one lookup covers all three instead of a chain of defaults.
+  Pi spells these `input`, Claude Code spelled them `input_tokens`, and older
+  transcripts `inputTokens`; one lookup covers all three instead of a chain of
+  defaults.
   """
   for key in keys:
     if source.get(key) is not None:
@@ -114,7 +113,7 @@ def pick(source: dict, *keys: str) -> Any:
 def turn_cost(entry: dict, message: dict, usage: dict) -> float:
   """What one turn cost, however that transcript records it.
 
-  Pi nests it (`usage.cost.total`), Claude Code puts `costUSD` beside the
+  Pi nests it (`usage.cost.total`), Claude Code put `costUSD` beside the
   message. Not every build of either writes it, and `totalCostUSD` is a running
   session figure rather than a turn's, so it is deliberately not read here.
   """
@@ -160,9 +159,9 @@ def scan_sessions(roots: list[str]) -> dict[str, Any]:
   """Every assistant turn with a usage block under `roots`.
 
   Pi and omp write `type: "message"` with `message.role` and camelCase usage;
-  Claude Code writes `type: "assistant"` with snake_case usage and repeats the
-  cwd on every line. Both dialects are read here so the two agents are counted
-  the same way.
+  Claude Code wrote `type: "assistant"` with snake_case usage and repeated the
+  cwd on every line. Both dialects are read here, so a session counts the same
+  way whichever one wrote it (see LOCAL_AGENTS for who is actually looked for).
   """
   today = day_string(dt.datetime.now().date())
   recent_dates = [
@@ -216,8 +215,8 @@ def scan_sessions(roots: list[str]) -> dict[str, Any]:
             continue
           if message.get("role") != "assistant":
             continue
-          # Pi names the folder once in its session header; Claude Code repeats
-          # it on each of its lines.
+          # Some CLIs name the folder once in the session header, some repeat
+          # it on every line; whichever the line carries is used.
           if entry.get("cwd"):
             cwd = str(entry["cwd"])
           usage = message.get("usage") if isinstance(message.get("usage"), dict) else {}
@@ -325,12 +324,14 @@ def scan_sessions(roots: list[str]) -> dict[str, Any]:
 
 # The agents whose tokens we count ourselves, off their own transcripts, so
 # they need no login and no network. `write` marks the ones whose record is
-# handed to Omarchy's panel as well: pi.json is ours to add, claude.json is
-# `omarchy agent usage update`'s to write, so Claude's figures are merged from
-# disk at --print time instead of being overwritten there.
+# handed to Omarchy's panel as well (pi.json is ours to add; claude.json was
+# `omarchy agent usage update`'s to write). This list doubles as the panel's
+# allow list: without --others only these ids survive the merge, because every
+# other record in that directory is somebody else's subscription. Claude Code
+# came out on 2026-11-04, when it left this machine - its transcript dialect is
+# still read above, so putting the entry back would count what is on disk.
 LOCAL_AGENTS = [
   {"id": "pi", "name": "Pi", "roots": SESSION_ROOTS, "write": True},
-  {"id": "claude", "name": "Claude Code", "roots": CLAUDE_ROOTS, "write": False},
 ]
 
 
@@ -512,10 +513,10 @@ def main() -> int:
       }
     )
   if not args.others:
-    # Pi and Claude Code we can count from their own transcripts. Everything
-    # else is another tool's subscription, and its collector only speaks for
-    # itself: with nothing signed in, those tabs are empty noise. --others
-    # brings them back.
+    # Pi is the only one whose tokens we can count from its own transcripts.
+    # Everything else is another tool's subscription, and its collector only
+    # speaks for itself: with nothing signed in, those tabs are empty noise.
+    # --others brings them back.
     counted = {str(spec["id"]) for spec in LOCAL_AGENTS}
     records = [own for own in records if own["id"] in counted]
   records.sort(key=lambda row: (-row["allTimeTokens"], row["name"]))

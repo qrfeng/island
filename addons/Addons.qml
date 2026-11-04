@@ -147,7 +147,7 @@ Item {
             { label: "30分钟", value: "30 minutes" }, { label: "1小时", value: "1 hour" }] },
         { key: "rate", label: "美元兑人民币", detail: "把接口的美元金额折算成人民币",
           type: "text", default: "6.69", placeholder: "例如：6.69" },
-        { key: "others", label: "显示 Codex 和 Fireworks", detail: "也列出这两个工具并联网查询限额；Pi 和 Claude Code 始终读各自会话",
+        { key: "others", label: "显示 Codex 和 Fireworks", detail: "也列出这两个工具并联网查询限额；Pi 始终读自己的会话",
           type: "switch", default: false }
       ] },
     { id: "todos", name: "待办", icon: "󰝖", color: "#34c759", default: true,

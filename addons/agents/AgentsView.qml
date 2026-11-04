@@ -3,8 +3,8 @@ import QtQuick.Layouts
 import "../../components"
 
 // Agent usage: what the coding agents on this machine have spent. One tab per
-// agent that has a usage record (Pi and Claude Code, read off their own
-// sessions; Codex and Fireworks too with --others), each with its rate limits
+// agent that has a usage record (Pi, read off its own sessions; Codex and
+// Fireworks too with --others), each with its rate limits
 // and their reset, today's tokens, prompts, and sessions, the last week a day
 // at a time, and the models it went through and what each cost.
 //
@@ -231,7 +231,7 @@ Item {
     Text {
       Layout.fillWidth: true
       visible: !usage.loading && usage.list.length === 0
-      text: "还没有用量记录。Pi 和 Claude Code 直接读各自本地的会话记录；"
+      text: "还没有用量记录。Pi 直接读自己本地的会话记录；"
         + "运行 `omarchy agent usage update` 可以加上 Codex 和 Fireworks。"
       color: view.theme.muted
       font.family: view.theme.textFontFamily
