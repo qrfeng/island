@@ -125,6 +125,8 @@ Item {
       text: "计时器"
       color: view.timer.tint
       font.family: view.host.theme.textFontFamily
+      font.letterSpacing: view.host.theme.tracking(view.host.theme.textFontFamily, Math.round(view.host.theme.px(46) * 0.4))
+      font.features: { "tnum": 1 }
       font.pixelSize: Math.round(view.host.theme.px(46) * 0.4)
       font.weight: Font.Medium
     }
@@ -154,8 +156,9 @@ Item {
         property: "roll"
         from: 1
         to: 0
-        duration: 220
-        easing.type: Easing.OutCubic
+        duration: view.host.theme.motionDuration("expressive")
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: view.host.theme.motionCurve("settle")
       }
       component Face: Text {
         property real shift: 0

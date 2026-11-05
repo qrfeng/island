@@ -19,7 +19,10 @@ Item {
   // the icon's size, width of its width), or filled with `fill: true`. A glyph can instead be today's { date: "month" } ("OCT") or
   // { date: "day" } ("2"), in Adwaita Sans of `weight`.
   property var layers: []
-  readonly property bool layered: layers.length > 0 && !neutral
+  // Flat, as the icons in macOS's newer settings lists: one colour on a
+  // rounded square with a white line glyph, no gloss, shadow or layers.
+  property bool flat: false
+  readonly property bool layered: layers.length > 0 && !neutral && !flat
   implicitWidth: 20
   implicitHeight: 20
 
@@ -44,10 +47,33 @@ Item {
   readonly property var outline: squircle(width, height, 0)
   readonly property var rim: squircle(width, height, 0.5)
 
+  Rectangle {
+    visible: paneIcon.flat
+    anchors.fill: parent
+    radius: Math.round(width * 0.26)
+    gradient: Gradient {
+      GradientStop { position: 0; color: Qt.lighter(paneIcon.base, paneIcon.neutral ? 1.04 : 1.1) }
+      GradientStop { position: 1; color: paneIcon.base }
+    }
+    // Centred on what it draws, not on its text box: an icon font's glyph
+    // (Wi-Fi's) sits off its box's middle.
+    TextMetrics { id: ink; font: flatGlyph.font; text: paneIcon.glyph }
+    Text {
+      id: flatGlyph
+      x: (parent.width - ink.tightBoundingRect.width) / 2 - ink.tightBoundingRect.x
+      y: (parent.height - ink.tightBoundingRect.height) / 2 - ink.tightBoundingRect.y - baselineOffset
+      text: paneIcon.glyph
+      color: paneIcon.ink
+      font.family: paneIcon.view.host.theme.fontFamily
+      font.pixelSize: Math.round(paneIcon.width * 0.62)
+    }
+  }
   Item {
     id: body
+    visible: !paneIcon.flat
     anchors.fill: parent
-    layer.enabled: !paneIcon.neutral || paneIcon.onAccent
+    // Only while on screen, so the icons of a closed Settings hold no buffers.
+    layer.enabled: (!paneIcon.neutral || paneIcon.onAccent) && visible
     layer.samples: 4
     layer.effect: MultiEffect {
       shadowEnabled: true
@@ -111,7 +137,7 @@ Item {
       id: layerMask
       anchors.fill: parent
       visible: false
-      layer.enabled: paneIcon.layered
+      layer.enabled: paneIcon.layered && body.visible
       preferredRendererType: Shape.CurveRenderer
       ShapePath {
         strokeWidth: -1
@@ -122,7 +148,7 @@ Item {
     Item {
       anchors.fill: parent
       visible: paneIcon.layered
-      layer.enabled: paneIcon.layered
+      layer.enabled: paneIcon.layered && visible
       layer.samples: 4
       layer.effect: MultiEffect {
         maskEnabled: true
@@ -179,6 +205,7 @@ Item {
               : layer.modelData.glyph || ""
             color: layer.modelData.color
             font.family: layer.modelData.date ? paneIcon.view.host.theme.textFontFamily : paneIcon.view.host.theme.fontFamily
+            font.letterSpacing: paneIcon.view.host.theme.tracking(layer.modelData.date ? paneIcon.view.host.theme.textFontFamily : paneIcon.view.host.theme.fontFamily, Math.round(layer.size))
             font.weight: layer.modelData.weight || Font.Normal
             font.pixelSize: Math.round(layer.size)
           }

@@ -2,9 +2,11 @@ import QtQuick
 import QtQuick.Layouts
 import "../../components"
 
-// A gallery of the same cards used by Control Center. Preview inputs are
-// disabled: dragging a card adds it without changing the represented setting.
-ColumnLayout {
+// A gallery of the same cards used by Control Center, on its own panel.
+// Preview inputs are disabled: dragging a card in (or clicking its +) adds
+// it without changing the represented setting. A card dragged out of the
+// layout onto it is removed.
+Rectangle {
   id: gallery
   required property var controlCenter
   required property var controlLayout
@@ -13,7 +15,7 @@ ColumnLayout {
   readonly property var layout: controlLayout
   readonly property var sections: [
     { title: "网络", keys: ["wifi", "bluetooth"] },
-    { title: "勿扰与系统", keys: ["focus", "microphoneMute", "night", "game", "power", "keyboard"] },
+    { title: "专注与系统", keys: ["focus", "microphoneMute", "night", "awake", "screensaver", "screenshot", "screenrecord", "dictate", "reminder", "game", "power", "keyboard"] },
     { title: "声音与显示", keys: ["sound", "microphone", "display"] },
     { title: "小组件", keys: gallery.cc.host.addons.tiles.map(function(tile) { return tile.key }) }
   ]
@@ -30,131 +32,153 @@ ColumnLayout {
   }
   function resetScroll() { galleryScroll.contentY = 0 }
 
-  spacing: 12
-  Text {
-    Layout.fillWidth: true
-    text: gallery.layout.removeDropActive
-      ? "松开移除此控件。"
-      : "把控件拖到上方布局里。可滚动查看更多。"
-    color: gallery.cc.textMuted
-    font.family: gallery.cc.host.theme.textFontFamily
-    font.pixelSize: gallery.cc.host.theme.px(12)
-    horizontalAlignment: Text.AlignHCenter
-    wrapMode: Text.WordWrap
-  }
-  Flickable {
-    id: galleryScroll
-    Layout.fillWidth: true
-    Layout.preferredHeight: 240
-    contentWidth: width
-    contentHeight: galleryContents.implicitHeight
-    clip: true
-    boundsBehavior: Flickable.StopAtBounds
-    ColumnLayout {
-      id: galleryContents
-      width: galleryScroll.width
-      spacing: 20
-      Repeater {
-        model: gallery.sections
-        delegate: ColumnLayout {
-          id: section
-          required property var modelData
-          readonly property var keys: gallery.keysFor(modelData)
-          visible: keys.length > 0
-          Layout.fillWidth: true
-          spacing: 12
-          Text {
-            Layout.leftMargin: 5
-            text: section.modelData.title
-            color: gallery.cc.text
-            font.family: gallery.cc.host.theme.textFontFamily
-            font.pixelSize: gallery.cc.host.theme.px(14)
-            font.weight: Font.DemiBold
-          }
-          GridLayout {
+  Layout.preferredHeight: panel.implicitHeight + 24
+  radius: gallery.cc.cardRadius
+  color: gallery.cc.host.theme.solid("quiet")
+  border.width: 1
+  border.color: gallery.cc.edge
+
+  ColumnLayout {
+    id: panel
+    anchors.fill: parent
+    anchors.margins: 12
+    anchors.topMargin: 14
+    spacing: 10
+    RowLayout {
+      Layout.fillWidth: true
+      Layout.leftMargin: 4
+      Layout.rightMargin: 4
+      Text {
+        text: "添加控件"
+        color: gallery.cc.text
+        font.family: gallery.cc.host.theme.textFontFamily
+        font.letterSpacing: gallery.cc.host.theme.tracking(gallery.cc.host.theme.textFontFamily, gallery.cc.host.theme.px(13))
+        font.pixelSize: gallery.cc.host.theme.px(13)
+        font.weight: Font.DemiBold
+      }
+      Item { Layout.fillWidth: true }
+      Text {
+        text: gallery.layout.removeDropActive ? "Release to remove" : "Drag in or click +"
+        color: gallery.cc.textMuted
+        font.family: gallery.cc.host.theme.textFontFamily
+        font.letterSpacing: gallery.cc.host.theme.tracking(gallery.cc.host.theme.textFontFamily, gallery.cc.host.theme.px(11))
+        font.pixelSize: gallery.cc.host.theme.px(11)
+      }
+    }
+    Flickable {
+      id: galleryScroll
+      OverlayScrollbar { flickable: galleryScroll; parent: galleryScroll; theme: gallery.cc.host.theme }
+      Layout.fillWidth: true
+      Layout.preferredHeight: 260
+      contentWidth: width
+      contentHeight: galleryContents.implicitHeight
+      clip: true
+      boundsBehavior: Flickable.StopAtBounds
+      ColumnLayout {
+        id: galleryContents
+        width: galleryScroll.width
+        spacing: 16
+        Repeater {
+          model: gallery.sections
+          delegate: ColumnLayout {
+            id: section
+            required property var modelData
+            readonly property var keys: gallery.keysFor(modelData)
+            visible: keys.length > 0
             Layout.fillWidth: true
-            columns: 2
-            columnSpacing: 12
-            rowSpacing: 12
-            Repeater {
-              model: section.keys
-              delegate: Item {
-                id: choice
-                required property string modelData
-                readonly property bool wide: gallery.controls.controlWide(modelData)
-                Layout.fillWidth: true
-                Layout.preferredWidth: 1
-                Layout.columnSpan: wide ? 2 : 1
-                Layout.preferredHeight: wide ? 108 : 82
-                scale: addMouse.pressed ? 0.98 : 1
-                Behavior on scale { MotionAnimation { theme: gallery.cc.host.theme; pace: addMouse.pressed ? "press" : "standard" } }
-                Loader {
-                  anchors.fill: parent
-                  anchors.margins: 4
-                  enabled: false
-                  property var center: gallery.cc
-                  property string controlKey: choice.modelData
-                  property bool galleryPreview: true
-                  sourceComponent: gallery.cc.controlComponent(choice.modelData)
-                }
-                Rectangle {
-                  anchors.right: parent.right
-                  anchors.top: parent.top
-                  width: 24; height: 24; radius: 12
-                  color: gallery.cc.accent
-                  border.width: 1
-                  border.color: gallery.cc.edge
-                  Text {
-                    anchors.centerIn: parent
-                    text: "+"
-                    color: gallery.cc.accentInk
-                    font.family: gallery.cc.host.theme.textFontFamily
-                    font.pixelSize: gallery.cc.host.theme.px(18)
-                    font.weight: Font.DemiBold
+            spacing: 4
+            Text {
+              Layout.leftMargin: 6
+              text: section.modelData.title
+              color: gallery.cc.textMuted
+              font.family: gallery.cc.host.theme.textFontFamily
+              font.letterSpacing: gallery.cc.host.theme.tracking(gallery.cc.host.theme.textFontFamily, gallery.cc.host.theme.px(12))
+              font.pixelSize: gallery.cc.host.theme.px(12)
+              font.weight: Font.DemiBold
+            }
+            GridLayout {
+              Layout.fillWidth: true
+              columns: 2
+              columnSpacing: 0
+              rowSpacing: 0
+              Repeater {
+                model: section.keys
+                delegate: Item {
+                  id: choice
+                  required property string modelData
+                  readonly property bool wide: gallery.controls.controlWide(modelData)
+                  Layout.fillWidth: true
+                  Layout.preferredWidth: 1
+                  Layout.columnSpan: wide ? 2 : 1
+                  Layout.preferredHeight: (wide ? gallery.cc.sectionHeight : gallery.cc.tileHeight) + 8
+                  scale: addMouse.pressed ? 0.98 : 1
+                  Behavior on scale { MotionAnimation { theme: gallery.cc.host.theme; pace: addMouse.pressed ? "press" : "standard" } }
+                  Loader {
+                    anchors.fill: parent
+                    anchors.margins: 4
+                    enabled: false
+                    property var center: gallery.cc
+                    property string controlKey: choice.modelData
+                    property bool galleryPreview: true
+                    sourceComponent: gallery.cc.controlComponent(choice.modelData)
                   }
-                }
-                MouseArea {
-                  id: addMouse
-                  anchors.fill: parent
-                  hoverEnabled: true
-                  cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                  preventStealing: true
-                  property real pressX: 0
-                  property real pressY: 0
-                  onPressed: function(mouse) { pressX = mouse.x; pressY = mouse.y }
-                  onPositionChanged: function(mouse) {
-                    if (!pressed) return
-                    if (gallery.layout.draggedKey === "" && Math.pow(mouse.x - pressX, 2) + Math.pow(mouse.y - pressY, 2) < 36) return
-                    if (gallery.layout.draggedKey === "")
-                      gallery.layout.beginDrag(choice.modelData, true, choice.width - 8, choice.height - 8)
-                    gallery.layout.moveDrag(addMouse, mouse.x, mouse.y)
-                  }
-                  onReleased: function(mouse) {
-                    if (gallery.layout.dragFromGallery && gallery.layout.draggedKey === choice.modelData) {
+                  MouseArea {
+                    id: addMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                    preventStealing: true
+                    property real pressX: 0
+                    property real pressY: 0
+                    onPressed: function(mouse) { pressX = mouse.x; pressY = mouse.y }
+                    onPositionChanged: function(mouse) {
+                      if (!pressed) return
+                      if (gallery.layout.draggedKey === "" && Math.pow(mouse.x - pressX, 2) + Math.pow(mouse.y - pressY, 2) < 36) return
+                      if (gallery.layout.draggedKey === "")
+                        gallery.layout.beginDrag(choice.modelData, true, choice.width - 8, choice.height - 8)
                       gallery.layout.moveDrag(addMouse, mouse.x, mouse.y)
-                      gallery.layout.finishDrag()
+                    }
+                    onReleased: function(mouse) {
+                      if (gallery.layout.dragFromGallery && gallery.layout.draggedKey === choice.modelData) {
+                        gallery.layout.moveDrag(addMouse, mouse.x, mouse.y)
+                        gallery.layout.finishDrag()
+                      }
+                    }
+                    onCanceled: gallery.layout.endDrag()
+                  }
+                  // The card's +, on its corner (inside the Loader's margins).
+                  Item {
+                    anchors.fill: parent
+                    anchors.margins: 4
+                    CcEditBadge {
+                      center: gallery.cc
+                      adding: true
+                      shown: gallery.layout.draggedKey !== choice.modelData
+                      cornerRadius: gallery.cc.cardRadius
+                      tip: "Add " + gallery.controls.controlTitle(choice.modelData)
+                      onClicked: gallery.controls.setShown(choice.modelData, true)
                     }
                   }
-                  onCanceled: gallery.layout.endDrag()
-                }
-                Tooltip { theme: gallery.cc.host.theme;
-                  text: "拖入添加 " + gallery.controls.controlTitle(choice.modelData)
+                  Tooltip { theme: gallery.cc.host.theme;
+                    text: "拖拽添加 " + gallery.controls.controlTitle(choice.modelData)
+                  }
                 }
               }
             }
           }
         }
-      }
-      Text {
-        visible: !gallery.hasResults
-        Layout.fillWidth: true
-        Layout.topMargin: 24
-        Layout.bottomMargin: 24
-        horizontalAlignment: Text.AlignHCenter
-        text: "控件已全部添加"
-        color: gallery.cc.textMuted
-        font.family: gallery.cc.host.theme.textFontFamily
-        font.pixelSize: gallery.cc.host.theme.px(13)
+        Text {
+          visible: !gallery.hasResults
+          Layout.fillWidth: true
+          Layout.topMargin: 24
+          Layout.bottomMargin: 24
+          horizontalAlignment: Text.AlignHCenter
+          text: "控件已全部添加"
+          color: gallery.cc.textMuted
+          font.family: gallery.cc.host.theme.textFontFamily
+          font.letterSpacing: gallery.cc.host.theme.tracking(gallery.cc.host.theme.textFontFamily, gallery.cc.host.theme.px(13))
+          font.pixelSize: gallery.cc.host.theme.px(13)
+        }
       }
     }
   }

@@ -2,7 +2,8 @@ import QtQuick
 import QtQuick.Layouts
 
 // The header System Settings puts at the top of a pane: the pane's icon,
-// its name, and what it's for.
+// its name, and what it's for. Hidden for an addon pane that draws its own
+// (`header: false`, see addons/Addon.qml).
 // `view` is the SettingsView, for its colours.
 Rectangle {
   id: header
@@ -10,12 +11,13 @@ Rectangle {
   property string page: ""
   property bool compact: false
   readonly property var info: header.view.pageInfo[page] || ({})
+  visible: header.info.header !== false
   Layout.fillWidth: true
-  implicitHeight: headerColumn.implicitHeight + (compact ? 12 : 36)
-  radius: 12
+  implicitHeight: headerColumn.implicitHeight + (compact ? 12 : 30)
+  radius: header.view.host.theme.radii.card
   color: compact ? "transparent" : header.view.card
   border.width: compact ? 0 : 1
-  border.color: header.view.host.theme.withAlpha(header.view.text, 0.04)
+  border.color: header.view.edge
   Column {
     id: headerColumn
     anchors.centerIn: parent
@@ -27,6 +29,7 @@ Rectangle {
       anchors.horizontalCenter: parent.horizontalCenter
       width: 48
       height: 48
+      flat: true
       glyph: header.info.icon || ""
       tint: header.info.color || header.view.accent
       layers: header.info.layers || []
@@ -39,6 +42,8 @@ Rectangle {
       font.family: header.view.host.theme.textFontFamily
       font.pixelSize: header.compact ? header.view.host.theme.px(22) : header.view.detailTitleFontSize
       font.weight: Font.Bold
+      font.variableAxes: header.view.titleFontAxes
+      font.letterSpacing: -0.3
     }
     Text {
       width: parent.width
@@ -49,7 +54,8 @@ Rectangle {
       lineHeight: 1.1
       color: header.view.textMuted
       font.family: header.view.host.theme.textFontFamily
-      font.pixelSize: header.view.detailFontSize - 1
+      font.letterSpacing: header.view.host.theme.tracking(header.view.host.theme.textFontFamily, header.view.detailFontSize)
+      font.pixelSize: header.view.detailFontSize
     }
   }
 }

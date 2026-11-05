@@ -2,9 +2,9 @@ import QtQuick
 import Quickshell.Io
 import qs.Commons
 
-// The island's colours, font and motion speed. The island is always black;
-// text and accents come from the Omarchy theme, flipped when the theme's text
-// is dark so it stays readable on black.
+// The island's colours, font and motion speed. The island is always black
+// with neutral, macOS-like text and greys; only the accent comes from the
+// Omarchy theme.
 Item {
   id: theme
   required property var settings
@@ -25,6 +25,13 @@ Item {
   // value at 1.0 and passed through px().
   readonly property real textScale: settings.textScale > 0 ? settings.textScale : 1
   function px(size) { return Math.max(1, Math.round(size * textScale)) }
+  // Letter spacing for the island's own font (Adwaita Sans, drawn from
+  // Inter): Inter's size-based tracking, a touch looser below 12px and
+  // tighter as text grows, as macOS does. Other fonts keep their spacing.
+  function tracking(family, size) {
+    if (family !== pluginFont || !(size > 0)) return 0
+    return size * (-0.0223 + 0.185 * Math.exp(-0.1745 * size))
+  }
   // Glass shell, driven by Settings → General → Appearance (or `glassOpacity`
   // in ~/.config/omarchy/island.json). Below 1 the shell lets the compositor
   // show what is behind it and the "island-glass" layer rule in
@@ -34,26 +41,66 @@ Item {
   // the rule is working. Needs decoration:blur:enabled = true (same file).
   readonly property real backgroundAlpha: Math.max(0, Math.min(1, settings.glassOpacity))
   readonly property color background: Qt.rgba(0, 0, 0, backgroundAlpha)
-  readonly property bool textIsLight: luminance(Color.foreground) > 0.5
-  readonly property color text: textIsLight ? Color.foreground : Color.background
-  readonly property color muted: textIsLight ? Color.muted : withAlpha(text, 0.6)
+  // A neutral near-white rather than the theme's foreground, which is often
+  // tinted (and dark on light themes); every grey below is derived from it.
+  readonly property color text: "#e6e6e6"
+  // Secondary text and glyphs: a neutral grey, as macOS's secondary label,
+  // not the theme's muted colour, which is often tinted and looks dirty
+  // next to the neutral cards. The accent alone carries the theme.
+  readonly property color muted: secondary
   readonly property color accent: Color.accent
+  // Apple's dark-mode system colours, for what keeps its meaning whatever
+  // the Omarchy theme: status, colourful live activities, charts.
+  readonly property var system: ({
+    red: "#ff453a", orange: "#ff9f0a", yellow: "#ffd60a", green: "#30d158", cyan: "#64d2ff",
+    blue: "#0a84ff", indigo: "#5e5ce6", purple: "#bf5af2", gray: "#8e8e93"
+  })
   readonly property color accentText: contrastOn(Color.accent)
   readonly property color urgent: Color.urgent
-  readonly property color surface: Qt.tint(background, withAlpha(text, 0.07))
-  // 0 is a real speed here: the settings page offers "off", so only a
-  // negative (unset) value falls back to the default cadence.
+  readonly property color surface: card
+  // The island's greys: a few text-tint levels every view shares, so a card,
+  // a hover or a divider is the same grey everywhere. `fill()` is see-through
+  // (for hovers and edges laid over anything); `solid()` is that grey on the
+  // black island. Accent tints follow the same idea with `accentFill()`.
+  readonly property var greys: ({ quiet: 0.05, subtle: 0.08, raised: 0.12, strong: 0.16, stronger: 0.22 })
+  readonly property var accentTints: ({ soft: 0.18, medium: 0.3, ring: 0.5 })
+  function fill(level) { return withAlpha(text, greys[level]) }
+  function solid(level) { return Qt.tint(background, fill(level)) }
+  function accentFill(level) { return withAlpha(accent, accentTints[level]) }
+  readonly property color secondary: Qt.tint(background, withAlpha(text, 0.6))
+  // Neutral (not theme-tinted) grey for placeholders and the search glyph.
+  readonly property color placeholder: Qt.tint(background, withAlpha(text, 0.38))
+  readonly property color card: solid("subtle")
+  readonly property color tile: solid("raised")
+  readonly property color well: solid("strong")
+  readonly property color wellHover: solid("stronger")
+  readonly property color hairline: fill("subtle")
+  // Corner radii, so a corner is the same size everywhere. A box sitting
+  // directly in an open view (a card, a group, a list) is concentric with
+  // the island: its 30 radius minus the usual 16 padding.
+  readonly property var radii: ({ small: 6, medium: 8, large: 10, card: 14 })
   readonly property real motionScale: settings.motionScale >= 0 ? settings.motionScale : 1.5
   // Motion roles share one cadence at every user-selected speed. Curves end
-  // with a soft landing; geometry stays inside its bounds without bouncing.
-  // The table is tuned so the default speed (1.5) reads as snappy: the panel
-  // morph is ~210ms and its content is on screen ~180ms after the open starts.
+  // with a soft landing; geometry stays inside its bounds, except the
+  // island itself, which swings a touch past its size as it grows
+  // (morphBounce) and dips a touch under it as a pill shrinks back
+  // (shrugBounce).
   readonly property var motionDurations: ({
     press: 45, quick: 80, standard: 95, expressive: 130,
-    morph: 140, collapse: 110, fade: 65, exit: 60
+    morph: 140, collapse: 110, fade: 65, exit: 60,
+    data: 190
   })
-  readonly property int feedbackFadeDuration: motionDuration("fade")
   readonly property int contentRevealDelay: Math.round(27 * motionScale)
+  // How far the island's height trails its width as it grows (and the width
+  // trails the height as it shrinks), so it morphs as one shape.
+  readonly property int morphLag: Math.round(28 * motionScale)
+  readonly property real morphBounce: 0.2
+  // How far a pill dips under its resting size as it shrinks back.
+  readonly property real shrugBounce: 0.3
+  // Any other timing (a stagger step, an offset after contentRevealDelay, a
+  // pulse) at the user's motion speed, given at Fast (1×) like the table
+  // above, so it keeps its rhythm with the rest at every speed.
+  function scaled(ms) { return Math.round(ms * motionScale) }
   function motionDuration(pace) {
     return Math.round((motionDurations[pace] || motionDurations.standard) * motionScale)
   }

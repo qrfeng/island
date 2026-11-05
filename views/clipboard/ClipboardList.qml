@@ -9,27 +9,26 @@ import "file:///usr/share/omarchy/shell/plugins/clipboard/ClipboardHistory.js" a
 // Clipboard history: the shared list view over the history Omarchy's
 // clipboard plugin keeps (it stays in charge of capturing copies; this only
 // reads and acts on them). Enter pastes into the app you were using,
-// Shift+Enter copies without pasting, Alt+Enter opens the entry, Ctrl+Enter
-// 置顶它，Delete 删掉它（置顶的先取消置顶）— the same keys and
-// commands as Omarchy's picker, plus pinning. On top of that: Ctrl+Space 勾选
-// 一行、Ctrl+A 全选、Ctrl+D 删掉勾掉的（没勾选时等价于 Delete）、Ctrl+Shift+D
-// 清空历史（连按两次确认，置顶项保留）。
-//
-// 多选用的是每条内容自己的稳定键（和置顶、删除同一套），所以勾选状态不受
-// 搜索、翻页和历史变动影响。
+// Shift+Enter copies without pasting, Alt+Enter opens the entry, and Delete
+// removes it — the same keys and commands as Omarchy's picker. On top of
+// that: Ctrl+Enter pins an entry (pins live in their own file, so they
+// survive even when Omarchy trims the history), Ctrl+Space ticks a row,
+// Ctrl+A ticks them all, Ctrl+D deletes the ticked ones (or the selected
+// row when none are ticked), and Ctrl+Shift+D clears the history — pressed
+// twice; pinned entries stay. Ticks are keyed by the entry's stable key, so
+// searching or paging never loses them.
 ListPicker {
   id: clipboard
   placeholder: "搜索剪贴板"
-  // 一行的提示，按当前状态说当下能按的键（全写一行放不下）。
+  // One line, worded for the current state.
   hint: confirmClear ? "再按一次 Ctrl+Shift+D 真的清空（置顶保留）" :
-        markedCount ? "已选 " + markedCount + " 条 · Ctrl+D 删除 · Ctrl+A 全选/取消 · Esc 取消勾选" :
+        markedCount ? markedCount + " 条已选 · Ctrl+D 删除 · Ctrl+A 全选/取消 · Esc 取消勾选" :
         "Enter 粘贴 · Ctrl+Enter 置顶 · Delete 删除 · Ctrl+Space 多选"
   emptyText: query !== "" ? "无匹配内容" : "剪贴板历史为空"
   rowHeight: 44
   visibleRows: 9
   // Room for the image preview even when only a few entries match.
   minRows: 5
-  fillSelection: true
   items: rows
   onChosen: function(entry) { paste(entry, false) }
   onKeyFilter: function(event) {
@@ -44,11 +43,10 @@ ListPicker {
     } else if (event.key === Qt.Key_A && (event.modifiers & Qt.ControlModifier)) {
       markAll(); event.accepted = true
     } else if (event.key === Qt.Key_D && (event.modifiers & Qt.ControlModifier)) {
-      // Ctrl+Shift+D 清空全部，Ctrl+D 删勾选的那几条。
       if (event.modifiers & Qt.ShiftModifier) clearAll(); else removeMarked()
       event.accepted = true
     } else if (event.key === Qt.Key_Escape && markedCount > 0) {
-      // 勾了东西时 Esc 先收回勾选，别一下把整个视图关掉。
+      // Ticks first, closing second: Esc must not throw away a selection.
       marked = ({})
       event.accepted = true
     }
@@ -56,9 +54,44 @@ ListPicker {
 
   readonly property string omarchyPath: Quickshell.env("OMARCHY_PATH") || "/usr/share/omarchy"
   property var history: []
-  // 置顶。内容自己存一份（不放 island.json：写那个文件会让 quickshell 整个
-  // 重启），而且粘的是文本本身而不是历史下标，所以就算上游把历史裁短、
-  // 裁掉了那一条，置顶项也还在列表顶上。
+  // A delete re-reads the file first and drops the entry by its stable key, so
+  // a copy that landed since the last watch still survives the write.
+  property var pendingRemoveKeys: []
+  property bool pendingClear: false
+  FileView {
+    id: historyFile
+    path: clipboard.host.home + "/.local/state/omarchy/clipboard-history.json"
+    watchChanges: true
+    atomicWrites: true
+    printErrors: false
+    onLoaded: clipboard.historyLoaded(text())
+    onLoadFailed: { clipboard.pendingRemoveKeys = []; clipboard.pendingClear = false; clipboard.history = [] }
+    onFileChanged: reload()
+  }
+  function historyLoaded(raw) {
+    var fresh = ClipboardHistory.parseHistory(raw).filter(function(entry) { return !clipboard.isSecret(entry) })
+    if (pendingClear) {
+      pendingClear = false
+      history = []
+      historyFile.setText("[]\n")
+      return
+    }
+    if (pendingRemoveKeys.length) {
+      var drop = {}
+      for (var i = 0; i < pendingRemoveKeys.length; i++) drop[String(pendingRemoveKeys[i])] = true
+      pendingRemoveKeys = []
+      var next = fresh.filter(function(entry) { return drop[String(ClipboardHistory.entryKey(entry))] !== true })
+      history = next
+      if (next.length !== fresh.length) historyFile.setText(JSON.stringify(next, null, 2) + "\n")
+      return
+    }
+    history = fresh
+  }
+
+  // Pinned entries live in their own file (never in island.json: writing that
+  // one restarts quickshell), and paste uses the text itself rather than a
+  // history index — so a pin keeps working even after Omarchy trims the
+  // entry out of the shared history.
   property var pins: []
   FileView {
     id: pinFile
@@ -79,7 +112,7 @@ ListPicker {
   }
   function togglePin(row) {
     if (!row) return
-    var entry = row.pinned ? pins[row.pinIndex] : history[row.index]
+    var entry = entryOf(row)
     if (!entry) return
     var key = keyOf(entry)
     var rest = pins.filter(function(pinned) { return keyOf(pinned) !== key })
@@ -87,14 +120,15 @@ ListPicker {
     pins = next
     pinFile.setText(JSON.stringify(next, null, 2) + "\n")
   }
-  // 多选：记的是每条内容自己的稳定键，所以搜索、置顶、历史变动都不会让勾选跑位。
+
+  // Multi-select, keyed by the entry's stable key (the same key pinning and
+  // deleting use), so ticks survive search, paging and history churn.
   property var marked: ({})
   readonly property int markedCount: {
     var n = 0
     for (var i = 0; i < rows.length; i++) if (marked[String(rows[i].key)] === true) n++
     return n
   }
-  // 行对象 -> 它对应的原始内容（置顶行来自 pins，普通行来自 history）。
   function entryOf(row) { return row ? (row.pinned ? pins[row.pinIndex] : history[row.index]) : null }
   function rowKey(row) { var entry = entryOf(row); return entry ? keyOf(entry) : "" }
   function toggleMark(row) {
@@ -106,7 +140,6 @@ ListPicker {
     else next[key] = true
     marked = next
   }
-  // 全选只作用于当前列表（搜索时就是筛选结果）；已经全选了就是取消。
   function markAll() {
     if (rows.length && markedCount >= rows.length) { marked = ({}); return }
     var next = {}
@@ -114,16 +147,12 @@ ListPicker {
     for (var i = 0; i < rows.length; i++) { var key = String(rows[i].key); if (key) next[key] = true }
     marked = next
   }
-
-  // 置顶的那条在历史里的位置；-1 = 已被裁掉，那就只能把文本直接递给命令。
   function historyIndexOf(entry) {
     var key = keyOf(entry)
     for (var i = 0; i < history.length; i++) if (keyOf(history[i]) === key) return i
     return -1
   }
-  // 密钥类内容不列出来（胶囊那边也不弹）。认格式的规则住在监听那里。
   function isSecret(entry) { return host.clipboard.isSecret(entry) }
-  // 置顶项在最前，然后是其余历史（已经被置顶的那条不重复列）。
   readonly property var rows: {
     var out = []
     for (var i = 0; i < pins.length && out.length < 50; i++) {
@@ -145,51 +174,14 @@ ListPicker {
     }
     return out
   }
-  // A delete re-reads the file first and drops the entry by its stable key, so
-  // a copy that landed since the last watch still survives the write.
-  property var pendingRemoveKeys: []
-  // 清空：整个历史写空。置顶项是用户自己挑的，这里不动。
-  property bool pendingClear: false
-  FileView {
-    id: historyFile
-    path: clipboard.host.home + "/.local/state/omarchy/clipboard-history.json"
-    watchChanges: true
-    atomicWrites: true
-    printErrors: false
-    onLoaded: clipboard.historyLoaded(text())
-    onLoadFailed: { clipboard.pendingRemoveKeys = []; clipboard.pendingClear = false; clipboard.history = [] }
-    onFileChanged: reload()
-  }
-  function historyLoaded(raw) {
-    // 密钥不列出来。抹掉文件里那一条不归这里：剪贴板监听一直在跑，它已经处
-    // 理过了（这里再写一次只会两个写入方互相追），这里只负责不再显示。
-    var fresh = ClipboardHistory.parseHistory(raw).filter(function(entry) { return !clipboard.isSecret(entry) })
-    if (pendingClear) {
-      pendingClear = false
-      history = []
-      historyFile.setText("[]\n")
-      return
-    }
-    if (pendingRemoveKeys.length) {
-      var drop = {}
-      for (var i = 0; i < pendingRemoveKeys.length; i++) drop[String(pendingRemoveKeys[i])] = true
-      pendingRemoveKeys = []
-      var next = fresh.filter(function(entry) { return drop[String(ClipboardHistory.entryKey(entry))] !== true })
-      history = next
-      if (next.length !== fresh.length) historyFile.setText(JSON.stringify(next, null, 2) + "\n")
-      return
-    }
-    history = fresh
-  }
 
-  // Close first so the keyboard goes back to the previous app, then let
-  // Omarchy's commands paste (or just copy) the entry by its history index.
+  // Close first so the keyboard goes back to the previous app (withAppFocus
+  // waits a beat for the surface to let go), then let Omarchy's commands
+  // paste (or just copy) the entry.
   Process { id: runner }
   function run(argv) {
     // Pasting copies the entry again; that's not news for the Copied pill.
     host.clipboard.quietUntil = Date.now() + 2500
-    // Close first so the keyboard goes back to the previous app, then let
-    // Omarchy's commands paste (or just copy) the entry by its history index.
     host.withAppFocus(function() {
       runner.command = ["bash", "-c", 'exec "$@"', "--"].concat(argv)
       runner.startDetached()
@@ -203,15 +195,14 @@ ListPicker {
     else if (row.index >= 0 && row.fullText)
       run([bin + "omarchy-clipboard-paste-text", copyOnly ? "--copy-only" : "--shift-insert", "--history-index", String(row.index)])
     else if (row.fullText)
-      // 置顶但已被历史裁掉：同一个命令也接受把文本直接递给它。
+      // A pin whose entry was trimmed out of the history: paste the text itself.
       run([bin + "omarchy-clipboard-paste-text", copyOnly ? "--copy-only" : "--shift-insert", row.fullText])
   }
   function open(row) {
     if (!row || row.index < 0) return
     run([omarchyPath + "/bin/omarchy-clipboard-open", "--history-index", String(row.index)])
   }
-  // Writing the shared history file; Omarchy's plugin reloads it too. A
-  // pinned row's Delete 先取消置顶：一个键只管一件事。
+  // Writing the shared history file; Omarchy's plugin reloads it too.
   function remove(row) {
     if (!row) return
     if (row.pinned) { togglePin(row); return }
@@ -220,8 +211,9 @@ ListPicker {
     pendingRemoveKeys = [ClipboardHistory.entryKey(entry)]
     historyFile.reload(true)
   }
-  // Ctrl+D：删掉勾掉的。置顶行走取消置顶，历史行走一次批量删除（一次读一次
-  // 写，不会和剪贴板监听抢着改文件）。一个都没勾就退回删当前行。
+  // Ctrl+D: delete every ticked row — pinned ones are un-pinned, history rows
+  // are dropped by key in one reload pass. With nothing ticked it falls back
+  // to deleting the selected row, so the key never does nothing.
   function removeMarked() {
     var keys = []
     var unpins = []
@@ -238,13 +230,13 @@ ListPicker {
       pinFile.setText(JSON.stringify(rest, null, 2) + "\n")
     }
     if (keys.length) {
-      // 删除会顺手再复制一次吗？不会，但保险起见把胶囊压住。
       host.clipboard.quietUntil = Date.now() + 1500
       pendingRemoveKeys = keys
       historyFile.reload(true)
     }
   }
-  // Ctrl+Shift+D：清空历史。这一下太狠，所以第一次只 arm，四秒内再按一次才动手。
+  // Ctrl+Shift+D twice: the first press only arms the promise, and the grace
+  // timer disarms it again. Pins are never cleared.
   property bool confirmClear: false
   Timer {
     id: clearGrace
@@ -265,6 +257,17 @@ ListPicker {
     historyFile.reload(true)
   }
 
+  // A colour from text that is only a hex code (#rgb, #rgba, #rrggbb,
+  // #rrggbbaa, alpha last as in CSS), or null.
+  function hexColour(text) {
+    var m = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(text)
+    if (!m) return null
+    var h = m[1]
+    if (h.length <= 4) h = h.replace(/./g, "$&$&")
+    var channel = function(i) { return parseInt(h.substr(i * 2, 2), 16) / 255 }
+    return Qt.rgba(channel(0), channel(1), channel(2), h.length === 8 ? channel(3) : 1)
+  }
+
   // Preview pane: the selected picture, rounded, at its own proportions.
   sideWidth: 280
   // Only pictures get the pane; text rows already show their content.
@@ -283,24 +286,53 @@ ListPicker {
         anchors.top: parent.top
         anchors.bottom: parent.bottom
 
-        // The picture, fitted to the pane at its own aspect ratio with
-        // rounded corners.
-        ClippingRectangle {
+        // The picture in a card at the top of the pane, fitted at its own
+        // aspect ratio, with the entry's name under it.
+        Rectangle {
+          id: previewCard
           readonly property real ratio: previewImage.implicitHeight > 0 ? previewImage.implicitWidth / previewImage.implicitHeight : 1
-          anchors.centerIn: parent
-          width: Math.min(parent.width, parent.height * ratio)
-          height: width / ratio
-          radius: 14
-          color: "transparent"
+          readonly property real inner: width - 16
+          anchors.top: parent.top
+          anchors.left: parent.left
+          anchors.right: parent.right
+          height: Math.min(inner / ratio, parent.height - 50) + 16 + 26
+          radius: clipboard.host.theme.radii.card
+          color: clipboard.host.theme.card
+          border.width: 1
+          border.color: clipboard.host.theme.hairline
           visible: preview.isImage && previewImage.status === Image.Ready
-          Image {
-            id: previewImage
-            anchors.fill: parent
-            source: preview.isImage ? "file://" + preview.entry.previewImage : ""
-            sourceSize.width: 640
-            fillMode: Image.PreserveAspectFit
-            asynchronous: true
-            smooth: true
+          ClippingRectangle {
+            anchors.top: parent.top
+            anchors.topMargin: 8
+            anchors.horizontalCenter: parent.horizontalCenter
+            height: Math.min(previewCard.inner / previewCard.ratio, previewCard.parent.height - 50)
+            width: height * previewCard.ratio
+            radius: 10
+            color: "transparent"
+            Image {
+              id: previewImage
+              anchors.fill: parent
+              source: preview.isImage ? "file://" + preview.entry.previewImage : ""
+              sourceSize.width: 640
+              fillMode: Image.PreserveAspectFit
+              asynchronous: true
+              smooth: true
+            }
+          }
+          Text {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.margins: 10
+            anchors.bottomMargin: 8
+            horizontalAlignment: Text.AlignHCenter
+            text: String(preview.entry.previewText || "").trim()
+            textFormat: Text.PlainText
+            elide: Text.ElideMiddle
+            color: clipboard.host.theme.secondary
+            font.family: clipboard.host.theme.textFontFamily
+            font.letterSpacing: clipboard.host.theme.tracking(clipboard.host.theme.textFontFamily, clipboard.host.theme.px(11))
+            font.pixelSize: clipboard.host.theme.px(11)
           }
         }
         Text {
@@ -309,6 +341,7 @@ ListPicker {
           text: "图片不可用"
           color: clipboard.host.theme.muted
           font.family: clipboard.host.theme.textFontFamily
+          font.letterSpacing: clipboard.host.theme.tracking(clipboard.host.theme.textFontFamily, clipboard.host.theme.px(12))
           font.pixelSize: clipboard.host.theme.px(12)
         }
         Text {
@@ -321,6 +354,7 @@ ListPicker {
           clip: true
           color: clipboard.host.theme.text
           font.family: clipboard.host.theme.textFontFamily
+          font.letterSpacing: clipboard.host.theme.tracking(clipboard.host.theme.textFontFamily, clipboard.host.theme.px(15))
           font.pixelSize: clipboard.host.theme.px(15)
           lineHeight: 1.3
         }
@@ -334,10 +368,14 @@ ListPicker {
       property var entry: ({})
       property bool selected: false
       readonly property bool hasPreview: !!entry.previewImage
+      readonly property string body: String(entry.fullText || "").trim()
+      // A copied hex colour shows as its swatch; a link and plain text get
+      // their own glyphs, so the list reads by kind at a glance.
+      readonly property var swatch: clipboard.hexColour(body)
+      readonly property bool isLink: entry.entryType === "text" && /^(https?:\/\/|www\.)\S+$/i.test(body)
       readonly property bool marked: clipboard.marked[String(entry.key)] === true
-      readonly property color ink: selected ? clipboard.host.theme.accentText : clipboard.host.theme.text
 
-      // Image thumbnail, or a plain glyph for text / file entries.
+      // Image thumbnail, colour swatch, or a glyph for the entry's kind.
       Item {
         id: badge
         anchors.left: parent.left
@@ -358,16 +396,26 @@ ListPicker {
             asynchronous: true
           }
         }
+        Rectangle {
+          anchors.centerIn: parent
+          width: 18; height: 18
+          radius: clipboard.host.theme.radii.small
+          visible: clipRow.swatch !== null
+          color: clipRow.swatch || "transparent"
+          border.width: 1
+          border.color: clipboard.host.theme.fill("strong")
+        }
         Text {
           anchors.centerIn: parent
-          visible: !(clipRow.hasPreview && thumb.status === Image.Ready)
-          text: clipRow.entry.entryType === "image" ? "󰋩" : clipRow.entry.entryType === "file" ? "󰈔" : "󰆒"
-          color: clipRow.selected ? clipRow.ink : clipboard.host.theme.muted
+          visible: !(clipRow.hasPreview && thumb.status === Image.Ready) && clipRow.swatch === null
+          text: clipRow.entry.entryType === "image" ? "󰋩" : clipRow.entry.entryType === "file" ? "󰈔" : clipRow.isLink ? "󰌷" : "󰦨"
+          color: clipRow.selected ? clipboard.host.theme.text : clipboard.host.theme.muted
           font.family: clipboard.host.theme.fontFamily
           font.pixelSize: clipboard.host.theme.px(18)
         }
       }
-      // 右侧的标记：置顶、已勾选。都不可见时这个 Row 宽度是 0，正文照样占满。
+      // Right-hand marks: pinned, ticked. With neither visible the Row is
+      // zero-wide and the text still spans the whole row.
       Row {
         id: pinMark
         anchors.right: parent.right
@@ -378,17 +426,16 @@ ListPicker {
           visible: clipRow.marked
           text: "已选"
           textFormat: Text.PlainText
-          color: clipRow.selected ? clipRow.ink : clipboard.host.theme.urgent
+          color: clipRow.selected ? clipboard.host.theme.accentText : clipboard.host.theme.urgent
           font.family: clipboard.host.theme.textFontFamily
           font.pixelSize: clipboard.host.theme.px(11)
         }
         Text {
           visible: clipRow.entry.pinned === true
-          // 不押一个没把握的置顶字形：图标字体里能确定一定在的只有 ASCII，
-          // 而“置顶”两个字本来就比一个小符号好懂。
+          // Plain words beat a glyph the icon font might not carry.
           text: "置顶"
           textFormat: Text.PlainText
-          color: clipRow.selected ? clipRow.ink : clipboard.host.theme.accent
+          color: clipRow.selected ? clipboard.host.theme.accentText : clipboard.host.theme.accent
           font.family: clipboard.host.theme.textFontFamily
           font.pixelSize: clipboard.host.theme.px(11)
         }
@@ -403,9 +450,10 @@ ListPicker {
         textFormat: Text.PlainText
         elide: Text.ElideRight
         maximumLineCount: 1
-        color: clipRow.ink
+        color: clipboard.host.theme.text
         font.family: clipboard.host.theme.textFontFamily
-        font.pixelSize: clipboard.host.theme.px(14)
+        font.letterSpacing: clipboard.host.theme.tracking(clipboard.host.theme.textFontFamily, clipboard.host.theme.px(13))
+        font.pixelSize: clipboard.host.theme.px(13)
         font.weight: clipRow.selected ? Font.Medium : Font.Normal
       }
     }

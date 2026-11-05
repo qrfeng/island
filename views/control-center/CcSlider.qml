@@ -22,20 +22,20 @@ Item {
   }
 
   Layout.fillWidth: true
-  Layout.preferredHeight: 38
+  Layout.preferredHeight: 30
 
   Item {
     id: track
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
-    height: 34
+    height: 26
     Rectangle {
       anchors.fill: parent
       radius: height / 2
-      color: center.host.theme.withAlpha(center.text, sliderMouse.containsMouse ? 0.22 : 0.17)
+      color: center.host.theme.fill(sliderMouse.containsMouse ? "stronger" : "strong")
       border.width: 1
-      border.color: center.host.theme.withAlpha(center.text, 0.06)
+      border.color: center.host.theme.fill("quiet")
       Behavior on color { MotionColorAnimation { theme: center.host.theme } }
     }
     Rectangle {
@@ -53,23 +53,23 @@ Item {
       height: parent.height
       radius: height / 2
       color: "#ffffff"
-      layer.enabled: true
+      layer.enabled: visible
       layer.effect: MultiEffect {
         shadowEnabled: true
-        shadowColor: Qt.rgba(0, 0, 0, 0.45)
-        shadowBlur: 0.35
+        shadowColor: Qt.rgba(0, 0, 0, 0.5)
+        shadowBlur: 0.3
         shadowHorizontalOffset: -0.5
         shadowVerticalOffset: 0.5
       }
     }
     Text {
       anchors.left: parent.left
-      anchors.leftMargin: 11
+      anchors.leftMargin: 7
       anchors.verticalCenter: parent.verticalCenter
       text: s.icon
       color: sliderFill.width > x + width ? "#5c5c60" : center.textMuted
       font.family: center.iconFont
-      font.pixelSize: center.host.theme.px(18)
+      font.pixelSize: center.host.theme.px(15)
     }
   }
   MouseArea {
@@ -77,6 +77,8 @@ Item {
     anchors.fill: parent
     hoverEnabled: true
     cursorShape: Qt.PointingHandCursor
+    // The control center can scroll: a drag that wanders stays on the slider.
+    preventStealing: true
     function apply(x) { s.moved(Math.max(0, Math.min(1, (x - track.height / 2) / (track.width - track.height)))) }
     onPressed: function(e) { apply(e.x) }
     onPositionChanged: function(e) { if (pressed) apply(e.x) }

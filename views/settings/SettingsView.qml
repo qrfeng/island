@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell.Io
 import "../../components"
 import QtQuick.Layouts
 import "controls"
@@ -17,30 +16,31 @@ Item {
   // The core panes, with the enabled addons' own (see addons/Addon.qml)
   // after Addons.
   readonly property var addonPages: host.addons.settingsPages
-  readonly property var pages: ["General", "Live Activities", "Notifications", "Addons"]
+  readonly property var pages: ["General", "Live Activities", "Notifications", "Network", "Addons"]
     .concat(addonPages.map(function(page) { return page.title }), ["Keybinds"])
   onPagesChanged: if (pages.indexOf(currentPage) === -1) currentPage = "General"
   readonly property var pageInfo: {
     var info = Object.assign({}, corePageInfo)
-    for (var i = 0; i < addonPages.length; i++)
-      info[addonPages[i].title] = { icon: addonPages[i].icon, color: addonPages[i].color, layers: addonPages[i].iconLayers || [], about: addonPages[i].about || "" }
+    for (var i = 0; i < addonPages.length; i++) {
+      var flat = flatAddonIcons[addonPages[i].title] || {}
+      info[addonPages[i].title] = { icon: flat.icon || addonPages[i].icon, color: flat.color || addonPages[i].color, layers: addonPages[i].iconLayers || [], about: addonPages[i].about || "", header: addonPages[i].header !== false }
+    }
     return info
   }
+  // Settings draws its pane icons flat (see PaneIcon); an addon pane whose
+  // own icon only reads drawn in layers gets a line glyph and colour here.
+  readonly property var flatAddonIcons: ({
+    "System Stats": { icon: "󰺢", color: "#8b5cf6" },
+    "Displays": { icon: "󰍹", color: "#0ea5e9" }
+  })
   readonly property var corePageInfo: ({
-    "General": { icon: "󰒓", color: "#8e8e93", about: "外观、动效，以及胶囊静息时的样子" },
+    "General": { icon: "󰢻", color: settingsView.host.theme.system.gray, about: "Appearance, motion, and how the pill looks at rest." },
     "Live Activities": { icon: "󰨚", color: "#34c759", about: "选择事情发生时胶囊上显示什么" },
-    "Notifications": { icon: "󰂚", color: "#ff3b30", about: "通知横幅在 island 上的显示方式" },
-    "Addons": { icon: "󰄐", color: "#0a84ff", about: "没添加的小组件不会加载" },
-    "Keybinds": { icon: "󰌌", color: "#8e8e93", about: "打开 island 各部分的快捷键" }
+    "Notifications": { icon: "󰂜", color: "#ff3b30", about: "How notification banners appear on the island." },
+    "Network": { icon: "󰖩", color: "#0a84ff", about: "Wi-Fi, Ethernet, and VPN connections, and the computer's name on the network." },
+    "Addons": { icon: "󰐕", color: settingsView.host.theme.system.blue, about: "Extras that stay unloaded until you add them." },
+    "Keybinds": { icon: "󰥻", color: settingsView.host.theme.system.gray, about: "Keyboard shortcuts that open each part of the island." }
   })
-  // Page keys are compared all over (pages[], pageInfo[], every page's
-  // `visible:`), so they stay English internally and only the labels are
-  // Chinese. Addon pages already arrive with a Chinese title and pass through.
-  readonly property var pageLabels: ({
-    "General": "通用", "Live Activities": "实时活动", "Notifications": "通知",
-    "Addons": "小组件", "Keybinds": "快捷键"
-  })
-  function pageLabel(page) { return pageLabels[page] || page }
   function pageMatches(page) {
     var query = searchQuery.trim().toLowerCase()
     if (query === "") return true
@@ -48,6 +48,7 @@ Item {
       "General": "general appearance display shape island style dynamic island colorful sidebar icons colorful live activities theme accent neutral motion animation speed hover lift pill notch style 24-hour clock font typography text size custom 通用 外观 界面 风格 主题 强调色 动效 动画 速度 悬停 胶囊 刘海 字体 字号 中文",
       "Live Activities": "live activities now playing media cover sound wave play pause playback track clipboard downloads system updates battery charging low bluetooth devices network wifi ethernet volume brightness hud osd workspace workspaces indicator 实时活动 正在播放 音乐 封面 声波 播放 暂停 剪贴板 下载 系统更新 电池 电量低 蓝牙 设备 网络 有线 音量 亮度 工作区 显示器",
       "Notifications": "notifications banner duration 通知 横幅 停留时间 时长",
+      "Network": "network wifi wi-fi ethernet vpn wireguard openvpn connection connections ip address dns dhcp router gateway hostname password hidden forget networkmanager nmtui",
       "Addons": "addons extensions extras store cart add remove 小组件 插件 商店 添加 移除 开关 " + host.addons.entries.map(function(addon) {
         return [addon.name, addon.description || ""].concat((addon.options || []).map(function(option) { return option.label || "" })).join(" ")
       }).join(" "),
@@ -66,18 +67,24 @@ Item {
 
   readonly property color panel: host.theme.background
   readonly property color text: host.theme.text
-  readonly property color textMuted: Qt.tint(panel, host.theme.withAlpha(text, 0.6))
-  readonly property color sidebar: Qt.tint(panel, host.theme.withAlpha(text, 0.07))
-  readonly property color card: Qt.tint(panel, host.theme.withAlpha(text, 0.075))
-  readonly property color well: Qt.tint(panel, host.theme.withAlpha(text, 0.16))
-  readonly property color wellHover: Qt.tint(panel, host.theme.withAlpha(text, 0.22))
-  readonly property color divider: host.theme.withAlpha(text, 0.09)
+  readonly property color textMuted: host.theme.secondary
+  readonly property color card: host.theme.card
+  readonly property color well: host.theme.well
+  readonly property color wellHover: host.theme.wellHover
+  readonly property color divider: host.theme.hairline
+  readonly property color edge: host.theme.hairline
   readonly property color accent: host.theme.accent
   readonly property color accentInk: host.theme.accentText
 
-  readonly property int detailFontSize: host.theme.px(15)
-  readonly property int detailCaptionFontSize: host.theme.px(13)
-  readonly property int detailTitleFontSize: host.theme.px(19)
+  readonly property int detailFontSize: host.theme.px(13)
+  readonly property int detailCaptionFontSize: host.theme.px(11)
+  readonly property int detailTitleFontSize: host.theme.px(22)
+  // A pane title's exact weight on Adwaita Sans's weight axis, set with
+  // font.weight: Font.Bold (the fallback for fonts without the axis).
+  readonly property var titleFontAxes: ({ "wght": 500 })
+  // The narrowest a row's pop-up or segmented control gets, so the controls
+  // down the right of a group line up on both edges.
+  readonly property int controlWidth: 156
 
   function revealSettingsItem(item) {
     var top = item.mapToItem(groups, 0, 0).y
@@ -87,7 +94,7 @@ Item {
       scroller.contentY = Math.min(bottom - scroller.height, Math.max(0, scroller.contentHeight - scroller.height))
   }
 
-  implicitHeight: 640
+  implicitHeight: 672
   onActiveChanged: {
     if (active && host.settingsPage !== "") {
       currentPage = host.settingsPage
@@ -96,9 +103,28 @@ Item {
     if (active) Qt.callLater(function() { settingsView.forceActiveFocus() })
     else closePopups()
   }
+  // A pane asked for while Settings is open (an addon's shortcut): go to it,
+  // or close Settings when it's already the one showing.
+  Connections {
+    target: settingsView.host
+    function onSettingsPageChanged() {
+      if (!settingsView.active || settingsView.host.settingsPage === "") return
+      if (settingsView.host.settingsPage === settingsView.currentPage) settingsView.host.view = "rest"
+      else settingsView.currentPage = settingsView.host.settingsPage
+      settingsView.host.settingsPage = ""
+    }
+  }
   onCurrentPageChanged: {
     closePopups()
     scroller.contentY = 0
+    if (active) pageIn.restart()
+  }
+  // A new pane settles in: up a few pixels as it fades in, as System
+  // Settings' panes do, instead of the old one swapping out in place.
+  ParallelAnimation {
+    id: pageIn
+    MotionAnimation { theme: settingsView.host.theme; target: groups; property: "opacity"; from: 0; to: 1; pace: "fade"; curve: "fade" }
+    MotionAnimation { theme: settingsView.host.theme; target: groupsShift; property: "y"; from: 6; to: 0; pace: "standard" }
   }
   Keys.onEscapePressed: {
     if (menuButton || fontPickerButton) closePopups()
@@ -112,33 +138,48 @@ Item {
 
   RowLayout {
     anchors.fill: parent
-    spacing: 10
+    spacing: 0
 
+    // The sidebar runs to the island's edge in a lighter grey of its own.
+    // Its outer corners follow the open island's (30, square on top in
+    // notch style).
     Rectangle {
-      Layout.preferredWidth: 212
+      Layout.preferredWidth: 220
       Layout.fillHeight: true
-      radius: 14
-      color: settingsView.sidebar
-      border.width: 1
-      border.color: settingsView.host.theme.withAlpha(settingsView.text, 0.05)
+      color: settingsView.host.theme.fill("subtle")
+      topLeftRadius: settingsView.settings.notch ? 0 : 30
+      bottomLeftRadius: 30
+      // One highlight for the open pane that glides between the rows.
+      Rectangle {
+        readonly property Item at: sidebarItems.itemAt(settingsView.pages.indexOf(settingsView.currentPage))
+        visible: !!at && at.visible
+        x: sidebarColumn.x + (at ? at.x : 0)
+        y: sidebarColumn.y + (at ? at.y : 0)
+        width: at ? at.width : 0
+        height: at ? at.height : 0
+        radius: 8
+        color: settingsView.host.theme.fill("raised")
+        Behavior on y { MotionAnimation { theme: settingsView.host.theme; pace: "quick" } }
+      }
       ColumnLayout {
+        id: sidebarColumn
         anchors.fill: parent
-        anchors.leftMargin: 10
-        anchors.rightMargin: 10
-        anchors.topMargin: 14
-        anchors.bottomMargin: 12
+        anchors.leftMargin: 12
+        anchors.rightMargin: 13
+        anchors.topMargin: 16
+        anchors.bottomMargin: 16
         spacing: 2
         Rectangle {
           Layout.fillWidth: true
-          Layout.preferredHeight: 28
-          Layout.bottomMargin: 10
-          radius: 7
-          color: settingsView.host.theme.withAlpha(settingsView.text, 0.08)
+          Layout.preferredHeight: 30
+          Layout.bottomMargin: 12
+          radius: settingsView.host.theme.radii.medium
+          color: settingsView.host.theme.fill("subtle")
           border.width: searchInput.activeFocus ? 2 : 0
-          border.color: settingsView.host.theme.withAlpha(settingsView.accent, 0.6)
+          border.color: settingsView.host.theme.accentFill("ring")
           Text {
             anchors.left: parent.left
-            anchors.leftMargin: 8
+            anchors.leftMargin: 10
             anchors.verticalCenter: parent.verticalCenter
             text: "󰍉"
             color: settingsView.textMuted
@@ -147,23 +188,25 @@ Item {
           }
           Text {
             anchors.left: parent.left
-            anchors.leftMargin: 28
+            anchors.leftMargin: 30
             anchors.verticalCenter: parent.verticalCenter
             visible: searchInput.text === ""
             text: "搜索"
             color: settingsView.textMuted
             font.family: settingsView.host.theme.textFontFamily
+            font.letterSpacing: settingsView.host.theme.tracking(settingsView.host.theme.textFontFamily, settingsView.host.theme.px(13))
             font.pixelSize: settingsView.host.theme.px(13)
           }
           TextInput {
             id: searchInput
             anchors.left: parent.left
-            anchors.leftMargin: 28
+            anchors.leftMargin: 30
             anchors.right: parent.right
             anchors.rightMargin: 8
             anchors.verticalCenter: parent.verticalCenter
             color: settingsView.text
             font.family: settingsView.host.theme.textFontFamily
+            font.letterSpacing: settingsView.host.theme.tracking(settingsView.host.theme.textFontFamily, settingsView.host.theme.px(13))
             font.pixelSize: settingsView.host.theme.px(13)
             onTextChanged: {
               settingsView.searchQuery = text
@@ -182,6 +225,7 @@ Item {
           }
         }
         Repeater {
+          id: sidebarItems
           model: settingsView.pages
           delegate: SidebarItem {
             view: settingsView
@@ -194,6 +238,7 @@ Item {
           text: "无结果"
           color: settingsView.textMuted
           font.family: settingsView.host.theme.textFontFamily
+          font.letterSpacing: settingsView.host.theme.tracking(settingsView.host.theme.textFontFamily, settingsView.host.theme.px(13))
           font.pixelSize: settingsView.host.theme.px(13)
           Layout.alignment: Qt.AlignHCenter
           Layout.topMargin: 18
@@ -205,12 +250,16 @@ Item {
     ColumnLayout {
       Layout.fillWidth: true
       Layout.fillHeight: true
+      Layout.leftMargin: 12
+      Layout.rightMargin: 12
+      Layout.topMargin: 12
+      Layout.bottomMargin: 4
       spacing: 6
       Flickable {
         id: scroller
         Layout.fillWidth: true
         Layout.fillHeight: true
-        contentHeight: groups.implicitHeight + 16
+        contentHeight: groups.implicitHeight + 28
         clip: true
         boundsBehavior: Flickable.StopAtBounds
 
@@ -219,11 +268,13 @@ Item {
           x: 4
           width: scroller.width - 8
           spacing: 20
+          transform: Translate { id: groupsShift }
 
-          PaneHeader { view: settingsView; page: settingsView.currentPage; Layout.topMargin: 4 }
+          PaneHeader { view: settingsView; page: settingsView.currentPage }
           GeneralPage { view: settingsView }
           ActivitiesPage { view: settingsView }
           NotificationsPage { view: settingsView }
+          NetworkPage { view: settingsView }
           AddonsPage { view: settingsView }
           // By count: addonPages is rebuilt whenever any addon loads, and a
           // new array as the model would recreate the open page.
@@ -241,9 +292,7 @@ Item {
               Component.onCompleted: load()
               function load() {
                 if (!shown) { source = ""; return }
-                // `modelData.source` is built in the addon's own file, so it
-                // carries the VFS `qs:` scheme; see Addons.qml's `url`.
-                setSource(settingsView.host.addons.url(modelData.source), Object.assign({ view: settingsView }, modelData.properties || {}))
+                setSource(modelData.source, Object.assign({ view: settingsView }, modelData.properties || {}))
               }
               Binding { target: addonPage.item; property: "shown"; value: addonPage.shown && settingsView.active; when: addonPage.item !== null }
             }
@@ -251,26 +300,37 @@ Item {
           KeybindsPage { id: keybindsPage; view: settingsView }
         }
       }
+      // Soft edges where the page runs on above or below. A fixed model, so
+      // scrolling only changes the opacity (and the fade runs) instead of
+      // rebuilding the edges.
+      Repeater {
+        model: 2
+        delegate: Rectangle {
+          required property int index
+          readonly property bool upper: index === 0
+          parent: scroller
+          z: 1
+          anchors.left: parent.left
+          anchors.right: parent.right
+          y: upper ? 0 : scroller.height - height
+          height: 24
+          opacity: (upper ? scroller.contentY > 1 : scroller.contentY < scroller.contentHeight - scroller.height - 1) ? 1 : 0
+          Behavior on opacity { MotionAnimation { theme: settingsView.host.theme; pace: "fade"; curve: "fade" } }
+          gradient: Gradient {
+            GradientStop { position: 0; color: upper ? settingsView.panel : "transparent" }
+            GradientStop { position: 1; color: upper ? "transparent" : settingsView.panel }
+          }
+        }
+      }
     }
   }
 
-  property Item menuButton: null
-  property var menuOptions: []
-  property var menuValue
-  FontMetrics { id: menuFont; font.family: settingsView.host.theme.textFontFamily; font.pixelSize: settingsView.detailFontSize }
-  function openMenu(button) {
-    var widest = 0
-    for (var i = 0; i < button.options.length; i++) widest = Math.max(widest, menuFont.advanceWidth(button.options[i].label))
-    menuOptions = button.options
-    menuValue = button.value
-    popMenu.width = Math.max(button.width, Math.ceil(widest) + 52)
-    popMenu.height = button.options.length * 28 + 10
-    var p = button.mapToItem(settingsView, 0, 0)
-    popMenu.x = Math.max(4, p.x + button.width - popMenu.width)
-    var below = p.y + button.height + 4
-    popMenu.y = below + popMenu.height <= height - 4 ? below : p.y - popMenu.height - 4
-    menuButton = button
-  }
+  // ---------- Pop-ups ----------
+
+  property alias menuButton: popMenu.button
+  function openMenu(button) { popMenu.openFor(button) }
+  property alias fontPickerButton: fontPanel.button
+  function openFontPicker(button) { fontPanel.openFor(button) }
   MouseArea {
     anchors.fill: parent
     z: 49
@@ -278,241 +338,6 @@ Item {
     onClicked: settingsView.closePopups()
     onWheel: function(wheel) { settingsView.closePopups() }
   }
-  Rectangle {
-    id: popMenu
-    z: 50
-    visible: opacity > 0.01
-    enabled: !!settingsView.menuButton
-    opacity: settingsView.menuButton ? 1 : 0
-    scale: settingsView.menuButton ? 1 : 0.96
-    transformOrigin: Item.Top
-    Behavior on opacity { MotionAnimation { theme: settingsView.host.theme; pace: settingsView.menuButton ? "fade" : "exit"; curve: "fade" } }
-    Behavior on scale { MotionAnimation { theme: settingsView.host.theme; pace: settingsView.menuButton ? "standard" : "exit" } }
-    radius: 9
-    color: Qt.tint(settingsView.panel, settingsView.host.theme.withAlpha(settingsView.text, 0.13))
-    border.width: 1
-    border.color: settingsView.host.theme.withAlpha(settingsView.text, 0.1)
-    Column {
-      id: menuColumn
-      x: 5
-      y: 5
-      width: parent.width - 10
-      Repeater {
-        model: settingsView.menuOptions
-        delegate: Rectangle {
-          id: menuItem
-          required property var modelData
-          readonly property bool chosen: settingsView.menuValue === modelData.value
-          width: menuColumn.width
-          height: 28
-          radius: 5
-          color: itemMouse.containsMouse ? settingsView.accent : "transparent"
-          Text {
-            x: 8
-            anchors.verticalCenter: parent.verticalCenter
-            visible: menuItem.chosen
-            text: "󰄬"
-            color: itemMouse.containsMouse ? settingsView.accentInk : settingsView.text
-            font.family: settingsView.host.theme.fontFamily
-            font.pixelSize: settingsView.host.theme.px(12)
-          }
-          Text {
-            id: menuText
-            x: 26
-            anchors.verticalCenter: parent.verticalCenter
-            text: menuItem.modelData.label
-            color: itemMouse.containsMouse ? settingsView.accentInk : settingsView.text
-            font.family: settingsView.host.theme.textFontFamily
-            font.pixelSize: settingsView.detailFontSize
-          }
-          MouseArea {
-            id: itemMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: {
-              var button = settingsView.menuButton
-              settingsView.menuButton = null
-              if (button) button.picked(menuItem.modelData.value)
-            }
-          }
-        }
-      }
-    }
-  }
-
-  // ---------- Font picker ----------
-  //
-  // The custom font row opens a searchable list of every installed family;
-  // typing a family name from memory is guesswork.
-
-  property Item fontPickerButton: null
-  property var fontList: []
-  property string fontQuery: ""
-  property int fontCursor: 0
-
-  Process {
-    command: ["bash", "-c", "fc-list : -f '%{family[0]}\\n' | grep -v -iE 'emoji|signwriting' | sort -u"]
-    running: true
-    stdout: StdioCollector {
-      waitForEnd: true
-      onStreamFinished: settingsView.fontList = String(text || "").split("\n").filter(function(f) { return f.trim() !== "" })
-    }
-  }
-  readonly property var filteredFonts: {
-    var q = settingsView.fontQuery.trim().toLowerCase()
-    if (q === "") return settingsView.fontList
-    return settingsView.fontList.filter(function(f) { return f.toLowerCase().indexOf(q) !== -1 })
-  }
-  function openFontPicker(button) {
-    fontQuery = ""
-    fontCursor = 0
-    fontPickerButton = button
-    var p = button.mapToItem(settingsView, 0, 0)
-    fontPanel.x = Math.max(4, Math.min(settingsView.width - fontPanel.width - 4, p.x + button.width - fontPanel.width))
-    var below = p.y + button.height + 4
-    fontPanel.y = below + fontPanel.height <= settingsView.height - 4 ? below : Math.max(4, p.y - fontPanel.height - 4)
-    Qt.callLater(function() { fontInput.forceActiveFocus() })
-  }
-  function pickFont(font) {
-    if (!font) return
-    settingsView.settings.customFont = font
-    settingsView.settings.textFontMode = "custom"
-    settingsView.fontPickerButton = null
-  }
-
-  Rectangle {
-    id: fontPanel
-    z: 51
-    visible: opacity > 0.01
-    enabled: !!settingsView.fontPickerButton
-    opacity: settingsView.fontPickerButton ? 1 : 0
-    scale: settingsView.fontPickerButton ? 1 : 0.96
-    transformOrigin: Item.Top
-    Behavior on opacity { MotionAnimation { theme: settingsView.host.theme; pace: settingsView.fontPickerButton ? "fade" : "exit"; curve: "fade" } }
-    Behavior on scale { MotionAnimation { theme: settingsView.host.theme; pace: settingsView.fontPickerButton ? "standard" : "exit" } }
-    // Rows grow with the text size, from 26 at the default.
-    readonly property int rowHeight: Math.max(26, settingsView.detailFontSize + 11)
-    width: 264
-    height: fontSearch.height + 10 + Math.max(1, Math.min(9, settingsView.filteredFonts.length)) * fontPanel.rowHeight + 10
-    radius: 9
-    color: Qt.tint(settingsView.panel, settingsView.host.theme.withAlpha(settingsView.text, 0.13))
-    border.width: 1
-    border.color: settingsView.host.theme.withAlpha(settingsView.text, 0.1)
-
-    Rectangle {
-      id: fontSearch
-      x: 5
-      y: 5
-      width: parent.width - 10
-      height: Math.max(28, settingsView.detailFontSize + 13)
-      radius: 5
-      color: settingsView.host.theme.withAlpha(settingsView.text, 0.08)
-      border.width: fontInput.activeFocus ? 2 : 0
-      border.color: settingsView.host.theme.withAlpha(settingsView.accent, 0.6)
-      Text {
-        anchors.left: parent.left
-        anchors.leftMargin: 8
-        anchors.verticalCenter: parent.verticalCenter
-        text: "󰍉"
-        color: settingsView.textMuted
-        font.family: settingsView.host.theme.fontFamily
-        font.pixelSize: settingsView.host.theme.px(13)
-      }
-      Text {
-        anchors.left: parent.left
-        anchors.leftMargin: 28
-        anchors.verticalCenter: parent.verticalCenter
-        visible: fontInput.text === ""
-        text: "搜索字体"
-        color: settingsView.textMuted
-        font.family: settingsView.host.theme.textFontFamily
-        font.pixelSize: settingsView.detailFontSize - 1
-      }
-      TextInput {
-        id: fontInput
-        anchors.left: parent.left
-        anchors.leftMargin: 28
-        anchors.right: parent.right
-        anchors.rightMargin: 8
-        anchors.verticalCenter: parent.verticalCenter
-        color: settingsView.text
-        selectionColor: settingsView.accent
-        selectedTextColor: settingsView.accentInk
-        font.family: settingsView.host.theme.textFontFamily
-        font.pixelSize: settingsView.detailFontSize - 1
-        onTextChanged: { settingsView.fontQuery = text; settingsView.fontCursor = 0 }
-        Keys.onDownPressed: function(event) { settingsView.fontCursor = Math.min(settingsView.filteredFonts.length - 1, settingsView.fontCursor + 1); event.accepted = true }
-        Keys.onUpPressed: function(event) { settingsView.fontCursor = Math.max(0, settingsView.fontCursor - 1); event.accepted = true }
-        Keys.onEscapePressed: function(event) { settingsView.fontPickerButton = null; event.accepted = true }
-        Keys.onReturnPressed: function(event) { settingsView.pickFont(settingsView.filteredFonts[settingsView.fontCursor]); event.accepted = true }
-        Keys.onEnterPressed: function(event) { settingsView.pickFont(settingsView.filteredFonts[settingsView.fontCursor]); event.accepted = true }
-      }
-    }
-
-    ListView {
-      id: fontRows
-      x: 5
-      y: fontSearch.y + fontSearch.height + 5
-      width: parent.width - 10
-      height: parent.height - y - 5
-      clip: true
-      model: settingsView.filteredFonts
-      boundsBehavior: Flickable.StopAtBounds
-      keyNavigationEnabled: false
-      onCountChanged: if (count > 0) positionViewAtIndex(Math.min(settingsView.fontCursor, count - 1), ListView.Contain)
-      MouseArea {
-        anchors.fill: parent
-        onWheel: function(wheel) { fontRows.flick(0, wheel.angleDelta.y * 2) }
-      }
-      delegate: Rectangle {
-        id: fontRow
-        required property string modelData
-        required property int index
-        readonly property bool chosen: modelData === settingsView.settings.customFont
-        readonly property bool current: index === settingsView.fontCursor
-        width: fontRows.width
-        height: fontPanel.rowHeight
-        radius: 5
-        color: fontMouse.containsMouse || fontRow.current ? settingsView.accent : "transparent"
-        Text {
-          x: 8
-          anchors.verticalCenter: parent.verticalCenter
-          visible: fontRow.chosen
-          text: "󰄬"
-          color: fontMouse.containsMouse || fontRow.current ? settingsView.accentInk : settingsView.text
-          font.family: settingsView.host.theme.fontFamily
-          font.pixelSize: settingsView.host.theme.px(12)
-        }
-        Text {
-          anchors.left: parent.left
-          anchors.leftMargin: 26
-          anchors.right: parent.right
-          anchors.rightMargin: 8
-          anchors.verticalCenter: parent.verticalCenter
-          text: fontRow.modelData
-          elide: Text.ElideRight
-          color: fontMouse.containsMouse || fontRow.current ? settingsView.accentInk : settingsView.text
-          font.family: settingsView.host.theme.textFontFamily
-          font.pixelSize: settingsView.detailFontSize
-        }
-        MouseArea {
-          id: fontMouse
-          anchors.fill: parent
-          hoverEnabled: true
-          cursorShape: Qt.PointingHandCursor
-          onEntered: settingsView.fontCursor = fontRow.index
-          onClicked: settingsView.pickFont(fontRow.modelData)
-        }
-      }
-      Text {
-        anchors.centerIn: parent
-        visible: settingsView.filteredFonts.length === 0
-        text: "无匹配字体"
-        color: settingsView.textMuted
-        font.family: settingsView.host.theme.textFontFamily
-        font.pixelSize: settingsView.detailFontSize - 2
-      }
-    }
-  }
+  SettingsMenu { id: popMenu; view: settingsView }
+  SettingsFontPanel { id: fontPanel; view: settingsView }
 }

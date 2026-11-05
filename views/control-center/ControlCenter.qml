@@ -15,17 +15,22 @@ ColumnLayout {
   readonly property color accent: host.theme.accent
   readonly property color accentInk: host.theme.accentText
   readonly property color text: host.theme.text
-  readonly property color textMuted: Qt.tint(host.theme.background, host.theme.withAlpha(text, 0.6))
-  readonly property color tile: Qt.tint(host.theme.background, host.theme.withAlpha(text, 0.11))
-  readonly property color card: Qt.tint(host.theme.background, host.theme.withAlpha(text, 0.075))
-  readonly property color edge: host.theme.withAlpha(text, 0.05)
-  readonly property color well: Qt.tint(host.theme.background, host.theme.withAlpha(text, 0.16))
-  readonly property color wellHover: Qt.tint(host.theme.background, host.theme.withAlpha(text, 0.22))
+  readonly property color textMuted: host.theme.secondary
+  readonly property color tile: host.theme.tile
+  readonly property color card: host.theme.card
+  readonly property color edge: host.theme.hairline
+  readonly property color well: host.theme.well
+  readonly property color wellHover: host.theme.wellHover
   readonly property string iconFont: host.theme.fontFamily
   // macOS shapes: switches are capsules, cards concentric with the island.
-  readonly property real cardRadius: 24
-  // The icon on a switched-on (accent) badge: a deep shade of the accent.
-  readonly property color badgeOnInk: Qt.hsla(accent.hslHue, accent.hslSaturation, 0.16, 1)
+  readonly property real cardRadius: host.theme.radii.card
+  // macOS's module sizes: a tile, a slider card, and the gap between them.
+  readonly property real tileHeight: 64
+  readonly property real sectionHeight: 86
+  readonly property real gap: 8
+  // The icon on a switched-on (accent) badge: white, as macOS's on blue,
+  // or a deep shade of the accent when it's too light for white.
+  readonly property color badgeOnInk: accent.hslLightness < 0.62 ? "#ffffff" : Qt.hsla(accent.hslHue, accent.hslSaturation, 0.16, 1)
   property bool editMode: false
   property bool outputsOpen: false
   property bool inputsOpen: false
@@ -35,10 +40,12 @@ ColumnLayout {
     cc.forceActiveFocus()
   }
   onActiveChanged: {
-    if (!active) {
-      revealed = false
-      outputsOpen = false; inputsOpen = false; editMode = false; controlLayout.endDrag(); return
-    }
+    // Reset on open, not on close, so the view keeps its shape while it
+    // fades out with the collapsing island.
+    if (!active) { revealed = false; controlLayout.endDrag(); return }
+    outputsOpen = false
+    inputsOpen = false
+    editMode = false
     // Rest the tiles out of the way first, then let them in one tick later, once
     // the grid is laid out and every tile's place in the cascade is known.
     Qt.callLater(function() { cc.forceActiveFocus(); cc.revealed = true })
@@ -79,7 +86,7 @@ ColumnLayout {
     return quickCard
   }
 
-  spacing: 10
+  spacing: cc.gap
 
   // Esc leaves edit mode, then closes the control center.
   Keys.onEscapePressed: {
@@ -91,30 +98,55 @@ ColumnLayout {
 
   RowLayout {
     Layout.fillWidth: true
-    Layout.preferredHeight: 34
-    Layout.leftMargin: 4
-    Layout.rightMargin: 4
+    Layout.preferredHeight: 30
+    Layout.leftMargin: 6
+    Layout.rightMargin: 2
+    spacing: 6
+    // Today's date as the title ("Wed, Oct 21"); Edit Controls while editing.
     Text {
-      text: "控制中心"
+      text: cc.editMode ? "Edit Controls" : Qt.locale("en_US").toString(cc.host.clockDate, "ddd, MMM d")
       color: cc.text
       font.family: cc.host.theme.textFontFamily
-      font.pixelSize: cc.host.theme.px(17)
+      font.features: { "tnum": 1 }
+      font.pixelSize: cc.host.theme.px(15)
       font.weight: Font.DemiBold
+      font.letterSpacing: -0.2
     }
     Item { Layout.fillWidth: true }
     Rectangle {
-      Layout.preferredWidth: cc.editMode ? 64 : 32
-      Layout.preferredHeight: 32
-      radius: 16
+      scale: editMouse.pressed ? 0.92 : 1
+      Behavior on scale { MotionAnimation { theme: cc.host.theme; pace: editMouse.pressed ? "press" : "standard" } }
+      Layout.preferredWidth: cc.editMode ? 58 : 28
+      Layout.preferredHeight: 28
+      radius: 14
+      clip: true
       color: editMouse.containsMouse || cc.editMode ? cc.well : cc.card
+      // The pencil widens into Done, as Clear All does, cross-fading the two;
+      // not while opening, when edit mode is reset.
+      Behavior on Layout.preferredWidth { enabled: controlLayout.cardsSettled; MotionAnimation { theme: cc.host.theme; pace: "standard" } }
+      Behavior on color { MotionColorAnimation { theme: cc.host.theme } }
       Tooltip { theme: cc.host.theme; text: cc.editMode ? "" : "编辑控件" }
       Text {
         anchors.centerIn: parent
-        text: cc.editMode ? "完成" : "󰏫"
+        opacity: cc.editMode ? 0 : 1
+        visible: opacity > 0.01
+        text: "󰏫"
         color: cc.text
-        font.family: cc.editMode ? cc.host.theme.textFontFamily : cc.iconFont
-        font.pixelSize: cc.editMode ? cc.host.theme.px(12) : cc.host.theme.px(17)
-        font.weight: Font.DemiBold
+        font.family: cc.iconFont
+        font.pixelSize: cc.host.theme.px(15)
+        Behavior on opacity { enabled: controlLayout.cardsSettled; MotionAnimation { theme: cc.host.theme; pace: "fade"; curve: "fade" } }
+      }
+      Text {
+        anchors.centerIn: parent
+        opacity: cc.editMode ? 1 : 0
+        visible: opacity > 0.01
+        text: "Done"
+        color: cc.text
+        font.family: cc.host.theme.textFontFamily
+        font.letterSpacing: cc.host.theme.tracking(cc.host.theme.textFontFamily, cc.host.theme.px(12))
+        font.pixelSize: cc.host.theme.px(12)
+        font.weight: Font.Medium
+        Behavior on opacity { enabled: controlLayout.cardsSettled; MotionAnimation { theme: cc.host.theme; pace: "fade"; curve: "fade" } }
       }
       MouseArea {
         id: editMouse
@@ -125,9 +157,11 @@ ColumnLayout {
       }
     }
     Rectangle {
-      Layout.preferredWidth: 32
-      Layout.preferredHeight: 32
-      radius: 16
+      scale: settingsMouse.pressed ? 0.92 : 1
+      Behavior on scale { MotionAnimation { theme: cc.host.theme; pace: settingsMouse.pressed ? "press" : "standard" } }
+      Layout.preferredWidth: 28
+      Layout.preferredHeight: 28
+      radius: 14
       color: settingsMouse.containsMouse ? cc.well : cc.card
       Tooltip { theme: cc.host.theme; text: "island 设置" }
       Text {
@@ -135,7 +169,7 @@ ColumnLayout {
         text: "󰒓"
         color: cc.text
         font.family: cc.iconFont
-        font.pixelSize: cc.host.theme.px(17)
+        font.pixelSize: cc.host.theme.px(15)
       }
       MouseArea {
         id: settingsMouse
@@ -157,10 +191,11 @@ ColumnLayout {
       Text {
         anchors.verticalCenter: parent.verticalCenter
         text: cc.controls.batteryPercent + "%"
-        color: parent.low ? "#ff453a" : cc.text
+        color: parent.low ? cc.host.theme.system.red : cc.text
         font.family: cc.host.theme.textFontFamily
+        font.letterSpacing: cc.host.theme.tracking(cc.host.theme.textFontFamily, cc.host.theme.px(13))
         font.pixelSize: cc.host.theme.px(13)
-        font.weight: Font.DemiBold
+        font.weight: Font.Medium
         font.features: { "tnum": 1 }
       }
       BatteryIcon {
@@ -185,11 +220,6 @@ ColumnLayout {
 
   // ---------- Cards, loaded by the grid and the gallery ----------
 
-  // Each card is wrapped in a surface that owns the entrance: the cards bind
-  // their own opacity (a CcTile dims to half while unavailable) and that binding
-  // has to keep working, so the cascade rides on a parent of theirs instead. The
-  // wrapper is a plain Item filled by the Loader that loads it, which is how all
-  // three of its users (grid, gallery, drag ghost's source) size it anyway.
   Component {
     id: quickCard
     Item {
@@ -247,7 +277,7 @@ ColumnLayout {
       Behavior on opacity {
         enabled: cc.revealed
         SequentialAnimation {
-          PauseAnimation { duration: cc.revealDelay(revealSound.controlKey) }
+          PauseAnimation { duration: cc.revealDelay(controlKey) }
           MotionAnimation { theme: cc.host.theme; pace: "standard" }
         }
       }
@@ -256,7 +286,7 @@ ColumnLayout {
         Behavior on y {
           enabled: cc.revealed
           SequentialAnimation {
-            PauseAnimation { duration: cc.revealDelay(revealSound.controlKey) }
+            PauseAnimation { duration: cc.revealDelay(controlKey) }
             MotionAnimation { theme: cc.host.theme; pace: "standard"; curve: "morph" }
           }
         }
@@ -276,7 +306,7 @@ ColumnLayout {
       Behavior on opacity {
         enabled: cc.revealed
         SequentialAnimation {
-          PauseAnimation { duration: cc.revealDelay(revealMicrophone.controlKey) }
+          PauseAnimation { duration: cc.revealDelay(controlKey) }
           MotionAnimation { theme: cc.host.theme; pace: "standard" }
         }
       }
@@ -285,7 +315,7 @@ ColumnLayout {
         Behavior on y {
           enabled: cc.revealed
           SequentialAnimation {
-            PauseAnimation { duration: cc.revealDelay(revealMicrophone.controlKey) }
+            PauseAnimation { duration: cc.revealDelay(controlKey) }
             MotionAnimation { theme: cc.host.theme; pace: "standard"; curve: "morph" }
           }
         }
@@ -305,7 +335,7 @@ ColumnLayout {
       Behavior on opacity {
         enabled: cc.revealed
         SequentialAnimation {
-          PauseAnimation { duration: cc.revealDelay(revealDisplay.controlKey) }
+          PauseAnimation { duration: cc.revealDelay(controlKey) }
           MotionAnimation { theme: cc.host.theme; pace: "standard" }
         }
       }
@@ -314,7 +344,7 @@ ColumnLayout {
         Behavior on y {
           enabled: cc.revealed
           SequentialAnimation {
-            PauseAnimation { duration: cc.revealDelay(revealDisplay.controlKey) }
+            PauseAnimation { duration: cc.revealDelay(controlKey) }
             MotionAnimation { theme: cc.host.theme; pace: "standard"; curve: "morph" }
           }
         }

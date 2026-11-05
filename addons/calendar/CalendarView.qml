@@ -61,7 +61,7 @@ Item {
       text: view.weekdays[view.calendar.selected.getDay()].toUpperCase()
       color: view.accent
       font.family: view.theme.textFontFamily
-      font.pixelSize: view.theme.px(14)
+      font.pixelSize: view.theme.px(13)
       font.weight: Font.Bold
       font.letterSpacing: 0.4
     }
@@ -109,7 +109,7 @@ Item {
               color: Qt.lighter(modelData.color, 1.2)
               font.family: view.theme.textFontFamily
               font.pixelSize: view.theme.px(13)
-              font.weight: Font.DemiBold
+              font.weight: Font.Medium
               font.letterSpacing: -0.1
             }
             Text {
@@ -117,6 +117,7 @@ Item {
               text: view.calendar.spanText(modelData)
               color: view.theme.withAlpha(Qt.lighter(modelData.color, 1.2), 0.7)
               font.family: view.theme.textFontFamily
+              font.letterSpacing: view.theme.tracking(view.theme.textFontFamily, view.theme.px(12))
               font.pixelSize: view.theme.px(12)
               font.weight: Font.Normal
               font.features: { "tnum": 1 }
@@ -130,6 +131,7 @@ Item {
         text: "还有" + rest + "个日程"
         color: view.inkMuted
         font.family: view.theme.textFontFamily
+        font.letterSpacing: view.theme.tracking(view.theme.textFontFamily, view.theme.px(12))
         font.pixelSize: view.theme.px(12)
         font.weight: Font.Medium
       }
@@ -147,6 +149,7 @@ Item {
           : "暂无日程"
         color: actionable && noticeMouse.containsMouse ? view.ink : view.inkMuted
         font.family: view.theme.textFontFamily
+        font.letterSpacing: view.theme.tracking(view.theme.textFontFamily, view.theme.px(13))
         font.pixelSize: view.theme.px(13)
         font.weight: Font.Medium
         font.underline: actionable
@@ -191,8 +194,8 @@ Item {
     }
     ParallelAnimation {
       id: slide
-      NumberAnimation { id: slideIn; target: grid; property: "x"; to: 0; duration: view.theme.motionDuration("expressive"); easing.type: Easing.OutCubic }
-      NumberAnimation { target: grid; property: "opacity"; from: 0.2; to: 1; duration: view.theme.motionDuration("standard"); easing.type: Easing.OutCubic }
+      NumberAnimation { id: slideIn; target: grid; property: "x"; to: 0; duration: view.theme.motionDuration("expressive"); easing.type: Easing.BezierSpline; easing.bezierCurve: view.theme.motionCurve("settle") }
+      NumberAnimation { target: grid; property: "opacity"; from: 0.2; to: 1; duration: view.theme.motionDuration("standard"); easing.type: Easing.BezierSpline; easing.bezierCurve: view.theme.motionCurve("settle") }
     }
     HoverHandler { id: monthHover }
 
@@ -203,7 +206,7 @@ Item {
         + view.months[view.calendar.shownMonth]
       color: view.accent
       font.family: view.theme.textFontFamily
-      font.pixelSize: view.theme.px(14)
+      font.pixelSize: view.theme.px(13)
       font.weight: Font.Bold
       font.letterSpacing: 0.4
     }
@@ -215,6 +218,8 @@ Item {
       Repeater {
         model: [{ glyph: "󰅁", by: -1 }, { glyph: "󰅂", by: 1 }]
         delegate: Text {
+          scale: chevronMouse.pressed ? 0.88 : 1
+          Behavior on scale { MotionAnimation { theme: view.theme; pace: chevronMouse.pressed ? "press" : "standard" } }
           required property var modelData
           width: view.cell
           horizontalAlignment: Text.AlignHCenter
@@ -247,7 +252,8 @@ Item {
           text: modelData
           color: index >= 5 ? view.inkMuted : view.ink
           font.family: view.theme.textFontFamily
-          font.pixelSize: view.theme.px(14)
+          font.letterSpacing: view.theme.tracking(view.theme.textFontFamily, view.theme.px(13))
+          font.pixelSize: view.theme.px(13)
           font.weight: Font.Normal
         }
       }
@@ -290,7 +296,8 @@ Item {
             color: day.isToday ? (day.isSelected ? view.theme.accentText : view.accent)
               : day.slot % 7 >= 5 ? view.inkMuted : view.ink
             font.family: view.theme.textFontFamily
-            font.pixelSize: view.theme.px(14)
+            font.letterSpacing: view.theme.tracking(view.theme.textFontFamily, view.theme.px(13))
+            font.pixelSize: view.theme.px(13)
             font.weight: day.isToday ? Font.DemiBold : Font.Normal
             font.features: { "tnum": 1 }
           }

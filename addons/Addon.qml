@@ -5,17 +5,20 @@ import QtQuick
 // as Components, which the island makes on each screen:
 //
 //   pill    its live activity, drawn over the whole island while pillShown,
-//           which the island sizes to pillWidth × pillHeight. Show it with
+//           which the island sizes to pillWidth × pillHeight, its corners
+//           rounded to pillRadius when set (for a pill grown too tall to
+//           stay a capsule). Show it with
 //           host.showFeedback("", ms, "addon:" + addon.id), or hold the
 //           resting island with it for as long as `ongoing` is set (over
 //           the media and download pills), the clock kept in its middle.
-//   views   [{ name, width, padding, radius, component }], each opened with
+//           With `pillAsks` set too, the pill is a question waiting for
+//           an answer (Displays' "Keep these display settings?"): it goes
+//           ahead of the other addons' ongoing pills and fills the island,
+//           the clock hidden.
+//   views   [{ name, width, padding, component }], each opened with
 //           `show <name>`; its item is on screen while host.view is name.
 //           An item with surfaceWidth, surfacePadding, or surfaceRadius
 //           (corner radius) shapes the island to them as they change.
-//           A view's item is made the first time its view opens, so declare
-//           width, padding and radius here too: until it exists those are the
-//           shape the island opens at (an item's own surface* then wins).
 //   tiles   [{ key, title, wide, present, component }], control center cards.
 //           Each component's parent has `center` (the ControlCenter),
 //           `controlKey`, and `galleryPreview`, as the core cards get.
@@ -23,13 +26,15 @@ import QtQuick
 //           properties }], each a pane in Settings' sidebar after Addons,
 //           made from the file at `source` with `properties` and `view`
 //           (the SettingsView) while it's the open pane, and told `shown`
-//           while Settings is on screen too.
+//           while Settings is on screen too. With `header: false` the
+//           pane draws its own header in place of Settings' icon, title,
+//           and `about`.
 //   launcherRow(text)  a row the launcher adds for its typed text, or null:
 //           { glyph, tile, ink, label, detail, first, run }, a glyph on a
 //           tile of its colors, then label and muted detail. `first` puts
 //           it above the apps (it is also first when no app matches), and
 //           `run` is called when it's chosen. launcherHint ("ask") joins
-//           the search field's placeholder: "Search or ask".
+//           the search field's placeholder: "搜索或提问".
 //
 // `addon` is its id and name, plus option(key) and setOption(key, value).
 Item {
@@ -39,9 +44,13 @@ Item {
 
   property Component pill: null
   property bool ongoing: false
+  property bool pillAsks: false
   readonly property bool pillShown: host.addonPill === addonRoot
   property real pillWidth: 280
-  property real pillHeight: host.settings.notch ? 40 : 44
+  // The island's live-activity height; a pill that grows starts from it.
+  readonly property real restHeight: host.pillHeight
+  property real pillHeight: restHeight
+  property real pillRadius: 0
   function pillClicked() { host.view = "controls" }
 
   property var views: []

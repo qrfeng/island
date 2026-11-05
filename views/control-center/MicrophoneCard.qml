@@ -28,47 +28,58 @@ CcSection {
     }
     Tooltip { theme: center.host.theme; text: "麦克风输入音量" }
   }
-  Repeater {
-    model: !galleryPreview && card.center.inputsOpen && !card.center.editMode ? card.controls.inputs : []
-    delegate: Rectangle {
-      id: inputRow
-      required property var modelData
-      readonly property bool isDefault: modelData === card.controls.microphoneSource
-      Layout.fillWidth: true
-      Layout.preferredHeight: 32
-      radius: 7
-      color: inputMouse.containsMouse ? card.center.host.theme.withAlpha(card.center.text, 0.08) : "transparent"
-      Text {
-        anchors.left: parent.left
-        anchors.leftMargin: 10
-        anchors.right: inputCheck.left
-        anchors.rightMargin: 8
-        anchors.verticalCenter: parent.verticalCenter
-        text: String(inputRow.modelData.description || inputRow.modelData.nickname || inputRow.modelData.name || "")
-        textFormat: Text.PlainText
-        elide: Text.ElideRight
-        color: inputRow.isDefault ? card.center.text : card.center.textMuted
-        font.family: center.host.theme.textFontFamily
-        font.pixelSize: center.host.theme.px(12)
-      }
-      Text {
-        id: inputCheck
-        anchors.right: parent.right
-        anchors.rightMargin: 10
-        anchors.verticalCenter: parent.verticalCenter
-        visible: inputRow.isDefault
-        text: "󰄬"
-        color: card.center.accent
-        font.family: card.center.iconFont
-        font.pixelSize: center.host.theme.px(14)
-      }
-      MouseArea {
-        id: inputMouse
-        anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        onClicked: Pipewire.preferredDefaultAudioSource = inputRow.modelData
-      }
+  // Input picker, as the Sound card's output picker: rows kept by source
+  // name, fading in and out in place while the rest slide (the card's height
+  // follows, in ControlLayout).
+  readonly property bool inputsShown: !galleryPreview && card.center.inputsOpen && !card.center.editMode
+  KeyedListModel {
+    id: inputRows
+    // The label rides along, so a row still reads right while it fades out
+    // after its node is gone.
+    values: card.galleryPreview ? [] : card.controls.inputs.map(function(n) {
+      return { name: String(n.name || n.id), label: String(n.description || n.nickname || n.name || "") }
+    })
+    keyOf: function(r) { return r.name }
+  }
+  // The live node for a row: the model holds plain values only.
+  function inputFor(name) {
+    var inputs = card.controls.inputs
+    for (var i = 0; i < inputs.length; i++) if (String(inputs[i].name || inputs[i].id) === name) return inputs[i]
+    return null
+  }
+  ListView {
+    Layout.fillWidth: true
+    Layout.preferredHeight: contentHeight
+    interactive: false
+    spacing: 6
+    opacity: card.inputsShown ? 1 : 0
+    visible: opacity > 0.01
+    Behavior on opacity { MotionAnimation { theme: card.center.host.theme; pace: card.inputsShown ? "fade" : "exit"; curve: card.inputsShown ? "fade" : "exit" } }
+    model: inputRows.model
+    add: Transition {
+      enabled: inputRows.primed && card.inputsShown
+      MotionAnimation { theme: card.center.host.theme; property: "opacity"; from: 0; to: 1; pace: "fade"; curve: "fade" }
+    }
+    remove: Transition {
+      enabled: card.inputsShown
+      MotionAnimation { theme: card.center.host.theme; property: "opacity"; to: 0; pace: "exit"; curve: "exit" }
+    }
+    // Also settles opacity, in case a row was still fading in.
+    displaced: Transition {
+      MotionAnimation { theme: card.center.host.theme; property: "y"; pace: "standard" }
+      MotionAnimation { theme: card.center.host.theme; property: "opacity"; to: 1; pace: "fade"; curve: "fade" }
+    }
+    delegate: CcDeviceRow {
+      required property var entry
+      readonly property var modelData: card.inputFor(entry.name)
+      width: ListView.view.width
+      height: 32
+      enabled: !!modelData
+      center: card.center
+      device: modelData || ({ description: entry.label })
+      selected: !!modelData && modelData === card.controls.microphoneSource
+      icon: "󰍬"
+      onPicked: if (modelData) Pipewire.preferredDefaultAudioSource = modelData
     }
   }
 }

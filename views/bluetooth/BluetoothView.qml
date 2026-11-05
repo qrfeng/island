@@ -11,11 +11,7 @@ import Quickshell.Bluetooth
 // tile. Actions use omarchy-bluetooth-device.
 // Keyboard: ↑/↓ (or Tab, j/k) to move, Enter/Space to connect, disconnect, or
 // open Other Devices; Delete/x to forget; Esc to go back to the Control
-// Center. 档位那颗分段控件只吃指针（Enter 仍然是连接/断开）。
-//
-// 连接类动作走 omarchy-bluetooth-device；降噪档位不走 BlueZ（它没有这个 API），
-// 由 views/bluetooth/AncCard.qml 按设备名调 ~/.local/bin/fb-anc（华为 SPP）
-// 或 ~/.local/bin/aap-anc（仿 Apple AACP）。
+// Center.
 ColumnLayout {
   id: bt
   required property var host
@@ -24,12 +20,12 @@ ColumnLayout {
   readonly property color accent: host.theme.accent
   readonly property color accentInk: host.theme.accentText
   readonly property color text: host.theme.text
-  readonly property color textMuted: Qt.tint(host.theme.background, host.theme.withAlpha(text, 0.6))
-  readonly property color tile: Qt.tint(host.theme.background, host.theme.withAlpha(text, 0.11))
-  readonly property color card: Qt.tint(host.theme.background, host.theme.withAlpha(text, 0.075))
-  readonly property color edge: host.theme.withAlpha(text, 0.05)
-  readonly property color well: Qt.tint(host.theme.background, host.theme.withAlpha(text, 0.16))
-  readonly property color wellHover: Qt.tint(host.theme.background, host.theme.withAlpha(text, 0.22))
+  readonly property color textMuted: host.theme.secondary
+  readonly property color tile: host.theme.tile
+  readonly property color card: host.theme.card
+  readonly property color edge: host.theme.fill("quiet")
+  readonly property color well: host.theme.well
+  readonly property color wellHover: host.theme.wellHover
   readonly property string iconFont: host.theme.fontFamily
 
   readonly property var adapter: Bluetooth.defaultAdapter
@@ -65,16 +61,10 @@ ColumnLayout {
         pending: action
       })
     }
-    var titles = { connected: "已连接", known: "我的设备", nearby: "附近" }
-    var list = []
-    for (var key in titles) {
-      if (key === "nearby" && !scanning) continue
-      var group = groups[key].sort(function(a, b) { return a.name.localeCompare(b.name) })
-      if (!group.length) continue
-      list.push({ header: titles[key] })
-      list = list.concat(group)
-    }
-    return list
+    var byName = function(a, b) { return a.name.localeCompare(b.name) }
+    return groups.connected.sort(byName)
+      .concat(groups.known.sort(byName))
+      .concat(scanning ? groups.nearby.sort(byName) : [])
   }
 
   // What the list shows: My Devices (connected first, then remembered) and
@@ -128,8 +118,6 @@ ColumnLayout {
   // 能调档位的只认两类：华为 FreeBuds（私有 SPP）与仿 Apple 的 Air4/AirPods（AACP）。
   // 别的牌子喂给 CLI 只会得到拒绝，所以名字对不上就不摆这张卡。具体谁跑哪个 CLI 由
   // AncCard 自己按名字选，这里只决定「要不要显」。
-  // 传字符串而不是对象：列表每轮 discovery 都会重算 rows，字符串只在真变了才发
-  // changed，否则 AncCard 会被刷成轮询、反复去抢耳机那条只容一个客户端的私有通道。
   // 只传地址+名字的纯值数组（rows 每轮 discovery 都会重算，AncCard 自己比地址签名）；
   // 传对象会把卡片刷成轮询，反复去抢耳机那条只容一个客户端的私有通道。
   readonly property var ancDevices: {
@@ -227,9 +215,11 @@ ColumnLayout {
     Layout.rightMargin: 6
     spacing: 8
     Rectangle {
+      scale: backMouse.pressed ? 0.92 : 1
+      Behavior on scale { MotionAnimation { theme: bt.host.theme; pace: backMouse.pressed ? "press" : "standard" } }
       Layout.preferredWidth: 32
       Layout.preferredHeight: 32
-      radius: 16
+      radius: height / 2
       color: backMouse.containsMouse ? bt.well : bt.card
       Tooltip { theme: bt.host.theme; text: "控制中心" }
       Text { anchors.centerIn: parent; text: "󰅁"; color: bt.text; font.family: bt.iconFont; font.pixelSize: bt.host.theme.px(17) }
@@ -239,6 +229,7 @@ ColumnLayout {
       text: "蓝牙"
       color: bt.text
       font.family: bt.host.theme.textFontFamily
+      font.letterSpacing: bt.host.theme.tracking(bt.host.theme.textFontFamily, bt.host.theme.px(17))
       font.pixelSize: bt.host.theme.px(17)
       font.weight: Font.DemiBold
     }
@@ -248,7 +239,7 @@ ColumnLayout {
   Rectangle {
     Layout.fillWidth: true
     Layout.preferredHeight: body.implicitHeight + 12
-    radius: 16
+    radius: bt.host.theme.radii.card
     color: bt.card
     border.width: 1
     border.color: bt.edge
@@ -261,31 +252,72 @@ ColumnLayout {
       anchors.margins: 6
       spacing: 0
 
-      Text {
+      EmptyState {
         visible: !bt.displayRows.length
         Layout.fillWidth: true
-        Layout.preferredHeight: 70
-        horizontalAlignment: Text.AlignHCenter
-        verticalAlignment: Text.AlignVCenter
+        host: bt.host
+        glyph: !bt.adapter || !bt.powered ? "󰂲" : "󰂯"
         text: !bt.adapter ? "无蓝牙适配器" : !bt.powered ? "蓝牙已关闭" : "正在搜索设备…"
-        color: bt.textMuted
-        font.family: bt.host.theme.textFontFamily
-        font.pixelSize: bt.host.theme.px(14)
       }
 
       ListView {
         id: list
+        OverlayScrollbar { flickable: list; parent: list; theme: bt.host.theme }
         visible: bt.displayRows.length > 0
         Layout.fillWidth: true
-        Layout.preferredHeight: Math.min(contentHeight, 460)
+        // Grows and shrinks with the rows as they fade in and out, instead
+        // of jumping to the new content height. Off until the list has been
+        // showing for a moment, so opening the view or its first rows don't
+        // grow it from nothing.
+        property bool heightSettled: false
+        readonly property bool settleWanted: bt.active && bt.displayRows.length > 0
+        onSettleWantedChanged: {
+          heightSettled = false
+          if (settleWanted) heightSettleTimer.restart()
+        }
+        Timer {
+          id: heightSettleTimer
+          interval: bt.host.theme.motionDuration("morph")
+          onTriggered: list.heightSettled = list.settleWanted
+        }
+        property real frameHeight: Math.min(contentHeight, 460)
+        Behavior on frameHeight { enabled: list.heightSettled; MotionAnimation { theme: bt.host.theme; pace: "standard" } }
+        Layout.preferredHeight: frameHeight
         clip: true
         interactive: contentHeight > height
         boundsBehavior: Flickable.StopAtBounds
-        model: bt.displayRows
+        model: rowModel.model
+        // Kept by key, so a scan or opening Other Devices fades rows in
+        // and out and slides the rest, instead of rebuilding the list; the
+        // first fill just appears.
+        KeyedListModel {
+          id: rowModel
+          values: bt.displayRows
+          keyOf: function(r) { return r.header !== undefined ? "header:" + r.header : r.address }
+        }
+        add: Transition {
+          enabled: rowModel.primed && bt.active
+          MotionAnimation { theme: bt.host.theme; property: "opacity"; from: 0; to: 1; pace: "fade"; curve: "fade" }
+        }
+        remove: Transition {
+          enabled: bt.active
+          MotionAnimation { theme: bt.host.theme; property: "opacity"; to: 0; pace: "exit"; curve: "exit" }
+        }
+        move: Transition {
+          enabled: bt.active
+          MotionAnimation { theme: bt.host.theme; property: "y"; pace: "standard" }
+        }
+        // Also settles opacity, in case a row was still fading in.
+        displaced: Transition {
+          enabled: bt.active
+          MotionAnimation { theme: bt.host.theme; property: "y"; pace: "standard" }
+          MotionAnimation { theme: bt.host.theme; property: "opacity"; to: 1; pace: "fade"; curve: "fade" }
+        }
         delegate: Item {
           id: row
-          required property var modelData
+          required property var entry
           required property int index
+          readonly property var modelData: entry
           readonly property bool isHeader: modelData.header !== undefined
           readonly property bool isSelected: bt.usingKeys && (isHeader ? (!!modelData.toggle && bt.cursor === "other") : modelData.address === bt.cursor)
           width: ListView.view.width
@@ -296,11 +328,13 @@ ColumnLayout {
           Rectangle {
             visible: row.isHeader
             anchors.fill: parent
-            anchors.topMargin: row.index > 0 ? 4 : 0
+            // index is -1 while a removed header fades out; it keeps its gap.
+            anchors.topMargin: row.index !== 0 ? 4 : 0
             radius: 8
             color: row.modelData.toggle && (headerMouse.containsMouse || row.isSelected) ? bt.tile : "transparent"
+            Behavior on color { MotionColorAnimation { theme: bt.host.theme } }
             Rectangle {
-              visible: row.index > 0
+              visible: row.index !== 0
               anchors.left: parent.left
               anchors.right: parent.right
               anchors.leftMargin: 10
@@ -308,7 +342,7 @@ ColumnLayout {
               anchors.bottom: parent.top
               anchors.bottomMargin: 2
               height: 1
-              color: bt.host.theme.withAlpha(bt.text, 0.09)
+              color: bt.host.theme.fill("subtle")
             }
             Text {
               anchors.left: parent.left
@@ -317,7 +351,8 @@ ColumnLayout {
               text: row.modelData.header || ""
               color: bt.textMuted
               font.family: bt.host.theme.textFontFamily
-              font.pixelSize: bt.host.theme.px(14)
+              font.letterSpacing: bt.host.theme.tracking(bt.host.theme.textFontFamily, bt.host.theme.px(13))
+              font.pixelSize: bt.host.theme.px(13)
               font.weight: Font.DemiBold
             }
             Row {
@@ -366,7 +401,8 @@ ColumnLayout {
             visible: !row.isHeader
             anchors.fill: parent
             radius: 8
-            color: rowMouse.containsMouse || forgetMouse.containsMouse || row.isSelected ? bt.tile : "transparent"
+            color: rowMouse.pressed ? bt.well : rowMouse.containsMouse || forgetMouse.containsMouse || row.isSelected ? bt.tile : "transparent"
+            Behavior on color { MotionColorAnimation { theme: bt.host.theme } }
 
             Rectangle {
               id: badge
@@ -396,6 +432,7 @@ ColumnLayout {
                 elide: Text.ElideRight
                 color: bt.text
                 font.family: bt.host.theme.textFontFamily
+                font.letterSpacing: bt.host.theme.tracking(bt.host.theme.textFontFamily, bt.host.theme.px(15))
                 font.pixelSize: bt.host.theme.px(15)
               }
               Text {
@@ -408,6 +445,7 @@ ColumnLayout {
                 text: status
                 color: bt.textMuted
                 font.family: bt.host.theme.textFontFamily
+                font.letterSpacing: bt.host.theme.tracking(bt.host.theme.textFontFamily, bt.host.theme.px(12))
                 font.pixelSize: bt.host.theme.px(12)
               }
             }
@@ -434,8 +472,9 @@ ColumnLayout {
                 Text {
                   anchors.verticalCenter: parent.verticalCenter
                   text: row.modelData.battery + "%"
-                  color: parent.low ? "#ff453a" : bt.textMuted
+                  color: parent.low ? bt.host.theme.system.red : bt.textMuted
                   font.family: bt.host.theme.textFontFamily
+                  font.letterSpacing: bt.host.theme.tracking(bt.host.theme.textFontFamily, bt.host.theme.px(13))
                   font.pixelSize: bt.host.theme.px(13)
                   font.features: { "tnum": 1 }
                 }
@@ -447,8 +486,16 @@ ColumnLayout {
                 }
               }
               Rectangle {
-                visible: row.modelData.section !== "nearby" && !row.modelData.pending
+                id: forgetButton
+                scale: forgetMouse.pressed ? 0.9 : 1
+                Behavior on scale { MotionAnimation { theme: bt.host.theme; pace: forgetMouse.pressed ? "press" : "standard" } }
+                // Fades in on hover and out quicker, and takes no clicks
+                // while it fades out.
+                readonly property bool shown: row.modelData.section !== "nearby" && !row.modelData.pending
                   && (rowMouse.containsMouse || forgetMouse.containsMouse || row.isSelected)
+                opacity: shown ? 1 : 0
+                visible: opacity > 0.01
+                Behavior on opacity { MotionAnimation { theme: bt.host.theme; pace: forgetButton.shown ? "fade" : "exit"; curve: forgetButton.shown ? "fade" : "exit" } }
                 anchors.verticalCenter: parent.verticalCenter
                 width: 26; height: 26; radius: 13
                 color: forgetMouse.containsMouse ? bt.wellHover : "transparent"
@@ -463,6 +510,7 @@ ColumnLayout {
                 MouseArea {
                   id: forgetMouse
                   anchors.fill: parent
+                  enabled: forgetButton.shown
                   hoverEnabled: true
                   cursorShape: Qt.PointingHandCursor
                   onClicked: bt.run(row.modelData, "forget", "forgetting")
@@ -473,14 +521,5 @@ ColumnLayout {
         }
       }
     }
-  }
-
-  // 华为 FreeBuds 的档位卡片（普通/降噪/通透）。协议、端口、退避全在 fb-anc 里，
-  // 这里只把地址和名字递过去。
-  AncCard {
-    Layout.fillWidth: true
-    host: bt.host
-    devices: bt.ancDevices
-    active: bt.active
   }
 }

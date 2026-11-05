@@ -28,9 +28,12 @@ Item {
     position = mpris ? mpris.position : 0
     Qt.callLater(function() { player.forceActiveFocus() })
   }
-  // Mpris only reports position on seeks; re-read it every frame while open
-  // and playing so the bar and times glide.
-  FrameAnimation {
+  // Mpris only reports position on seeks; re-read it while open and playing
+  // so the bar and times glide. 30 Hz is smooth for a bar that moves a pixel
+  // or two a second, without redrawing the island every display frame.
+  Timer {
+    interval: 33
+    repeat: true
     running: player.active && player.playing && !player.dragging
     onTriggered: player.position = player.mpris ? player.mpris.position : 0
   }
@@ -76,25 +79,57 @@ Item {
         Layout.preferredWidth: 72
         Layout.preferredHeight: 72
         radius: 16
-        color: player.host.theme.withAlpha(player.host.theme.accent, 0.3)
-        Image {
-          id: cover
+        color: "transparent"
+        id: coverBox
+        // Two covers taking turns: a new track's art loads into the hidden
+        // one and fades in over the old, so changing tracks never flashes
+        // the fallback in between.
+        readonly property string art: player.host.nowPlaying.art
+        property Image front: coverA
+        readonly property Image back: front === coverA ? coverB : coverA
+        readonly property bool hasArt: art !== "" && (front.status === Image.Ready || back.status === Image.Ready)
+        onArtChanged: {
+          if (art === front.source.toString()) { back.source = ""; return }
+          back.source = art
+        }
+        Component.onCompleted: front.source = art
+        function arrived(cover) {
+          if (cover !== back || cover.status !== Image.Ready) return
+          cover.opacity = 0
+          front = cover
+          coverIn.target = cover
+          coverIn.restart()
+        }
+        ArtFallback {
           anchors.fill: parent
-          source: player.host.nowPlaying.art
+          host: player.host
+          glyphSize: 30
+          visible: !coverBox.hasArt
+        }
+        component Cover: Image {
+          id: c
+          anchors.fill: parent
           sourceSize.width: 144
           sourceSize.height: 144
           fillMode: Image.PreserveAspectCrop
           asynchronous: true
           cache: false
-          visible: status === Image.Ready
+          visible: status === Image.Ready && coverBox.art !== ""
+          z: c === coverBox.front ? 1 : 0
+          onStatusChanged: coverBox.arrived(c)
         }
-        Text {
-          anchors.centerIn: parent
-          visible: cover.status !== Image.Ready
-          text: "󰝚"
-          color: player.host.theme.accentText
-          font.family: player.host.theme.fontFamily
-          font.pixelSize: player.host.theme.px(30)
+        Cover { id: coverA }
+        Cover { id: coverB }
+        MotionAnimation {
+          id: coverIn
+          theme: player.host.theme
+          property: "opacity"
+          to: 1
+          pace: "fade"
+          curve: "fade"
+          // Once it's in, the old cover underneath is let go (unless it's
+          // already loading the next track's).
+          onFinished: if (coverBox.back.source.toString() !== coverBox.art) coverBox.back.source = ""
         }
       }
       ColumnLayout {
@@ -107,6 +142,7 @@ Item {
           elide: Text.ElideRight
           color: "#ffffff"
           font.family: player.host.theme.textFontFamily
+          font.letterSpacing: player.host.theme.tracking(player.host.theme.textFontFamily, player.host.theme.px(17))
           font.pixelSize: player.host.theme.px(17)
           font.weight: Font.DemiBold
         }
@@ -118,6 +154,7 @@ Item {
           elide: Text.ElideRight
           color: Qt.rgba(1, 1, 1, 0.55)
           font.family: player.host.theme.textFontFamily
+          font.letterSpacing: player.host.theme.tracking(player.host.theme.textFontFamily, player.host.theme.px(15))
           font.pixelSize: player.host.theme.px(15)
         }
       }
@@ -143,6 +180,7 @@ Item {
         text: player.clock(player.position)
         color: Qt.rgba(1, 1, 1, 0.55)
         font.family: player.host.theme.textFontFamily
+        font.letterSpacing: player.host.theme.tracking(player.host.theme.textFontFamily, player.host.theme.px(12))
         font.pixelSize: player.host.theme.px(12)
         font.weight: Font.Medium
         font.features: { "tnum": 1 }
@@ -178,6 +216,7 @@ Item {
         text: "−" + player.clock(player.length - player.position)
         color: Qt.rgba(1, 1, 1, 0.55)
         font.family: player.host.theme.textFontFamily
+        font.letterSpacing: player.host.theme.tracking(player.host.theme.textFontFamily, player.host.theme.px(12))
         font.pixelSize: player.host.theme.px(12)
         font.weight: Font.Medium
         font.features: { "tnum": 1 }

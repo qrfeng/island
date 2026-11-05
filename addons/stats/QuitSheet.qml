@@ -11,6 +11,10 @@ Item {
   required property var view
   property var row: null
   readonly property bool open: row !== null
+  // The last row asked about, kept while the sheet fades out so its text
+  // and height don't change mid-exit.
+  property var shownRow: null
+  onRowChanged: if (row) shownRow = row
   signal quit(var row, bool force)
   anchors.fill: parent
   z: 60
@@ -59,9 +63,9 @@ Item {
     width: 340
     height: body.implicitHeight + 36
     radius: 14
-    color: Qt.tint(sheet.view.panel, sheet.view.host.theme.withAlpha(sheet.view.text, 0.12))
+    color: sheet.view.host.theme.solid("raised")
     border.width: 1
-    border.color: sheet.view.host.theme.withAlpha(sheet.view.text, 0.1)
+    border.color: sheet.view.host.theme.fill("raised")
     MouseArea { anchors.fill: parent }
 
     ColumnLayout {
@@ -74,7 +78,7 @@ Item {
       Text {
         Layout.alignment: Qt.AlignHCenter
         text: "󰅙"
-        color: "#ff453a"
+        color: sheet.view.host.theme.system.red
         font.family: sheet.view.host.theme.fontFamily
         font.pixelSize: sheet.view.host.theme.px(40)
       }
@@ -82,9 +86,10 @@ Item {
         Layout.fillWidth: true
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.WordWrap
-        text: "确定要退出“" + (sheet.row ? sheet.row.name : "") + "”吗？"
+        text: "Are you sure you want to quit “" + (sheet.shownRow ? sheet.shownRow.name : "") + "”?"
         color: sheet.view.text
-        font.family: "Adwaita Sans"
+        font.family: sheet.view.host.theme.textFontFamily
+        font.letterSpacing: sheet.view.host.theme.tracking(sheet.view.host.theme.textFontFamily, sheet.view.detailFontSize)
         font.pixelSize: sheet.view.detailFontSize
         font.weight: Font.Bold
       }
@@ -92,11 +97,12 @@ Item {
         Layout.fillWidth: true
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.WordWrap
-        text: sheet.row && sheet.row.children > 0
-          ? "将退出其" + (sheet.row.children + 1) + "个进程；强制退出会立即结束，未保存内容将丢失"
+        text: sheet.shownRow && sheet.shownRow.children > 0
+          ? "Its " + (sheet.shownRow.children + 1) + " processes will be asked to end. Force Quit ends them at once, losing unsaved work."
           : "强制退出会立即结束进程，未保存内容将丢失"
         color: sheet.view.textMuted
-        font.family: "Adwaita Sans"
+        font.family: sheet.view.host.theme.textFontFamily
+        font.letterSpacing: sheet.view.host.theme.tracking(sheet.view.host.theme.textFontFamily, sheet.view.detailCaptionFontSize)
         font.pixelSize: sheet.view.detailCaptionFontSize
       }
       RowLayout {

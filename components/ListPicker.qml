@@ -24,23 +24,11 @@ Item {
   property bool sideVisible: true
   readonly property bool showSide: !!side && sideVisible
   property string placeholder: "搜索"
+  property string emptyText: "无匹配结果"
   // One dim line in the search row's right edge, for the keys this view also
   // answers (Delete, Shift+Enter, ...). Empty by default, so every other
   // picker looks exactly as it did.
   property string hint: ""
-  property string emptyText: "无匹配结果"
-  property int rowHeight: 50
-  // The list fits its contents, from `minRows` up to `visibleRows` rows, so
-  // the island morphs as you type or change menus instead of leaving space.
-  property int visibleRows: 7
-  property int minRows: 1
-  readonly property int contentRows: grid ? Math.ceil(items.length / columns) : items.length
-  readonly property int shownRows: Math.max(minRows, Math.min(visibleRows, contentRows))
-  property int columns: 1
-  readonly property bool grid: columns > 1
-  // Spotlight-style selection: the selected row fills with the theme accent
-  // (rows should switch their text to host.theme.accentText when selected).
-  property bool fillSelection: false
   // How dim a `disabled:` row looks. The default suits a menu entry you cannot
   // pick right now; a view that lists a whole read-only layer (the keybinding
   // list's terminal layers) raises it so those rows stay readable.
@@ -57,6 +45,15 @@ Item {
     if (!tabsShown) return
     tabChosen((tabIndex + delta + tabs.length) % tabs.length)
   }
+  property int rowHeight: 50
+  // The list fits its contents, from `minRows` up to `visibleRows` rows, so
+  // the island morphs as you type or change menus instead of leaving space.
+  property int visibleRows: 7
+  property int minRows: 1
+  readonly property int contentRows: grid ? Math.ceil(items.length / columns) : items.length
+  readonly property int shownRows: Math.max(minRows, Math.min(visibleRows, contentRows))
+  property int columns: 1
+  readonly property bool grid: columns > 1
   readonly property string query: search.text
   readonly property var selected: items[list.currentIndex] || null
   signal chosen(var entry)
@@ -64,7 +61,7 @@ Item {
   // (e.g. Delete to remove an entry, Shift+Enter for a second action).
   signal keyFilter(var event)
 
-  implicitHeight: search.height + (tabsShown ? 8 : 0) + tabsStrip.height + 10 + 1 + 8 + list.height
+  implicitHeight: search.height + (tabsShown ? 8 + tabsStrip.height + 10 : 0) + 10 + list.height
 
   onActiveChanged: {
     if (!active) return
@@ -109,10 +106,6 @@ Item {
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.top: parent.top
-    height: 40
-    inset: 6
-    iconSize: 22
-    fontSize: 21
     placeholder: picker.placeholder
     onKeyPressed: function(event) {
       picker.keyFilter(event)
@@ -151,7 +144,7 @@ Item {
     visible: picker.hint !== "" && picker.query === ""
     text: picker.hint
     anchors.right: search.right
-    anchors.rightMargin: search.inset + 12
+    anchors.rightMargin: 14
     anchors.verticalCenter: search.verticalCenter
     font.family: picker.host.theme.textFontFamily
     font.pixelSize: 12
@@ -213,24 +206,15 @@ Item {
     }
   }
 
-  Rectangle {
-    id: divider
-    anchors.left: parent.left
-    anchors.right: parent.right
-    anchors.top: tabsStrip.bottom
-    anchors.topMargin: 10
-    height: 1
-    color: picker.host.theme.withAlpha(picker.host.theme.text, 0.1)
-  }
-
   // A GridView with one full-width column doubles as the list.
   GridView {
     id: list
+    OverlayScrollbar { flickable: list; parent: list; theme: picker.host.theme }
     anchors.left: parent.left
     anchors.right: picker.showSide ? sidePane.left : parent.right
     anchors.rightMargin: picker.showSide ? 12 : 0
-    anchors.top: divider.bottom
-    anchors.topMargin: 8
+    anchors.top: tabsStrip.visible ? tabsStrip.bottom : search.bottom
+    anchors.topMargin: 10
     height: picker.rowHeight * picker.shownRows
     cellWidth: Math.floor(width / picker.columns)
     cellHeight: picker.rowHeight
@@ -238,8 +222,35 @@ Item {
     model: picker.items
     boundsBehavior: Flickable.StopAtBounds
     keyNavigationEnabled: false
-    highlightMoveDuration: 0
     onCurrentIndexChanged: positionViewAtIndex(currentIndex, GridView.Contain)
+
+    // One highlight for the whole list that glides to the selected row,
+    // rather than each row lighting up on its own.
+    highlightFollowsCurrentItem: false
+    highlight: Rectangle {
+      id: highlight
+      readonly property Item at: list.currentItem
+      readonly property bool atDisabled: !!at && at.itemDisabled
+      // Only glide from one row to another: when rows come back (say after a
+      // search with no results) it appears on its row instead of sliding in
+      // from the corner. Re-armed a tick later, once it has jumped there (if
+      // the list hasn't been torn down meanwhile).
+      property bool glides: false
+      onAtChanged: {
+        if (!at) glides = false
+        else if (!glides) Qt.callLater(function() { if (highlight && highlight.at) highlight.glides = true })
+      }
+      visible: !!at && list.count > 0
+      x: at ? at.x + (picker.grid ? 3 : 0) : 0
+      y: at ? at.y + (picker.grid ? 3 : 0) : 0
+      width: list.cellWidth - (picker.grid ? 6 : 0)
+      height: list.cellHeight - (picker.grid ? 6 : 0)
+      radius: 12
+      color: picker.grid ? picker.host.theme.accentFill("medium") : picker.host.theme.fill("raised")
+      opacity: atDisabled ? 0.4 : 1
+      Behavior on x { enabled: highlight.glides; MotionAnimation { theme: picker.host.theme; pace: "quick" } }
+      Behavior on y { enabled: highlight.glides; MotionAnimation { theme: picker.host.theme; pace: "quick" } }
+    }
 
     delegate: Item {
       id: slot
@@ -251,31 +262,12 @@ Item {
       height: list.cellHeight
       opacity: slot.itemDisabled ? picker.disabledOpacity : 1
 
-      Rectangle {
-        anchors.fill: parent
-        anchors.leftMargin: picker.grid ? 3 : picker.fillSelection ? 0 : 8
-        anchors.rightMargin: picker.grid ? 3 : 0
-        anchors.topMargin: picker.grid ? 3 : 0
-        anchors.bottomMargin: picker.grid ? 3 : 0
-        radius: 12
-        color: !slot.isSelected ? "transparent"
-          : picker.fillSelection ? picker.host.theme.accent
-          : picker.grid ? picker.host.theme.withAlpha(picker.host.theme.accent, 0.28)
-          : picker.host.theme.withAlpha(picker.host.theme.text, 0.07)
-      }
-      // Accent bar marking the selected row (list mode).
-      Rectangle {
-        anchors.left: parent.left
-        anchors.verticalCenter: parent.verticalCenter
-        width: 3
-        height: 22
-        radius: 1.5
-        color: picker.host.theme.accent
-        visible: slot.isSelected && !picker.grid && !picker.fillSelection
-      }
       Loader {
+        id: rowLoader
         anchors.fill: parent
-        anchors.leftMargin: picker.grid ? 0 : picker.fillSelection ? 10 : 16
+        scale: picker.grid && slotMouse.pressed && !slot.itemDisabled ? 0.96 : 1
+        Behavior on scale { MotionAnimation { theme: picker.host.theme; pace: slotMouse.pressed ? "press" : "standard" } }
+        anchors.leftMargin: picker.grid ? 0 : 10
         anchors.rightMargin: picker.grid ? 0 : 12
         sourceComponent: picker.row
         onLoaded: {
@@ -284,9 +276,40 @@ Item {
         }
       }
       MouseArea {
+        id: slotMouse
         anchors.fill: parent
         cursorShape: slot.itemDisabled ? Qt.ArrowCursor : Qt.PointingHandCursor
-        onClicked: if (!slot.itemDisabled) picker.chosen(slot.modelData)
+        onClicked: function(mouse) {
+          if (slot.itemDisabled) return
+          // A row can take a click on a part of itself (clickAt, true when it did).
+          var row = rowLoader.item
+          var at = row && row.clickAt ? mapToItem(row, mouse.x, mouse.y) : null
+          if (!at || !row.clickAt(at.x, at.y)) picker.chosen(slot.modelData)
+        }
+      }
+    }
+
+    // Soft edges where the list runs on above or below, as in Settings.
+    // A fixed model, so scrolling only changes the opacity (and the fade runs)
+    // instead of rebuilding the edges.
+    Repeater {
+      model: 2
+      delegate: Rectangle {
+        required property int index
+        readonly property bool upper: index === 0
+        readonly property real scrolled: list.contentY - list.originY
+        parent: list
+        z: 2
+        anchors.left: parent.left
+        anchors.right: parent.right
+        y: upper ? 0 : list.height - height
+        height: 24
+        opacity: (upper ? scrolled > 1 : scrolled < list.contentHeight - list.height - 1) ? 1 : 0
+        Behavior on opacity { MotionAnimation { theme: picker.host.theme; pace: "fade"; curve: "fade" } }
+        gradient: Gradient {
+          GradientStop { position: 0; color: upper ? picker.host.theme.background : "transparent" }
+          GradientStop { position: 1; color: upper ? "transparent" : picker.host.theme.background }
+        }
       }
     }
 
@@ -296,6 +319,7 @@ Item {
       text: picker.emptyText
       color: picker.host.theme.muted
       font.family: picker.host.theme.textFontFamily
+      font.letterSpacing: picker.host.theme.tracking(picker.host.theme.textFontFamily, picker.host.theme.px(13))
       font.pixelSize: picker.host.theme.px(13)
     }
   }

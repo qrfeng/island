@@ -1,95 +1,41 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Layouts
+import "../../components"
 
-// How hot the machine runs, as macOS puts it: one word for whichever part
-// runs hottest for its kind, the temperatures under it, and the scale.
+// How hot the machine runs, as macOS puts it, in the same card as the
+// others: the hottest part's temperature on the ring, each part's below it,
+// and one word in the capsule for whichever part runs hottest for its kind.
 // Chips are Good under 70 °C, Fair under 80, High under 90; SSDs, which
 // slow down sooner, 20 °C lower.
-Card {
+StatCard {
   id: card
   property var temps: []          // [{ label, value, ssd }]
   readonly property var levels: [
-    { label: "良好", color: "#30d158" },
-    { label: "一般", color: "#248a3d" },
-    { label: "高", color: "#ffd60a" },
-    { label: "过热", color: "#ff453a" }
+    { label: "良好", color: card.view.host.theme.system.green },
+    { label: "一般", color: card.view.host.theme.system.yellow },
+    { label: "高", color: card.view.host.theme.system.orange },
+    { label: "最大", color: card.view.host.theme.system.red }
   ]
   function levelOf(t) {
     var good = t.ssd ? 50 : 70
     return t.value < good ? 0 : t.value < good + 10 ? 1 : t.value < good + 20 ? 2 : 3
   }
   readonly property int level: temps.reduce(function(top, t) { return Math.max(top, card.levelOf(t)) }, 0)
-  implicitHeight: body.implicitHeight + 32
+  // The part furthest into its scale: the highest level, then the hottest.
+  readonly property var hottest: temps.reduce(function(top, t) {
+    if (!top) return t
+    var a = card.levelOf(t), b = card.levelOf(top)
+    return a > b || (a === b && t.value > top.value) ? t : top
+  }, null)
 
-  ColumnLayout {
-    id: body
-    anchors.fill: parent
-    anchors.margins: 16
-    spacing: 6
-
-    RowLayout {
-      Layout.fillWidth: true
-      spacing: 8
-      Text {
-        text: "󰔏"
-        color: card.levels[card.level].color
-        font.family: card.view.host.theme.fontFamily
-        font.pixelSize: card.view.host.theme.px(16)
-      }
-      Text {
-        Layout.fillWidth: true
-        text: "温度"
-        color: card.view.text
-        font.family: "Adwaita Sans"
-        font.pixelSize: card.view.detailFontSize + 1
-        font.weight: Font.DemiBold
-      }
-    }
-    Item { Layout.fillHeight: true }
-    Text {
-      text: card.temps.length ? card.levels[card.level].label : "—"
-      color: card.levels[card.level].color
-      font.family: "Adwaita Sans"
-      font.pixelSize: card.view.host.theme.px(24)
-      font.weight: Font.DemiBold
-    }
-    Text {
-      Layout.fillWidth: true
-      text: card.temps.map(function(t) { return t.label + " " + Math.round(t.value) + "°" }).join("  ·  ")
-      elide: Text.ElideRight
-      color: card.view.textMuted
-      font.family: "Adwaita Sans"
-      font.pixelSize: card.view.host.theme.px(13)
-      font.features: { "tnum": 1 }
-    }
-    Item { Layout.fillHeight: true }
-    Row {
-      spacing: 12
-      Repeater {
-        model: card.levels
-        delegate: Row {
-          id: key
-          required property var modelData
-          required property int index
-          readonly property bool current: index === card.level && card.temps.length > 0
-          spacing: 5
-          Rectangle {
-            anchors.verticalCenter: parent.verticalCenter
-            width: 7
-            height: 7
-            radius: 3.5
-            color: key.modelData.color
-          }
-          Text {
-            text: key.modelData.label
-            color: key.current ? card.view.text : card.view.textMuted
-            font.family: "Adwaita Sans"
-            font.pixelSize: card.view.host.theme.px(13)
-            font.weight: key.current ? Font.DemiBold : Font.Normal
-          }
-        }
-      }
-    }
-  }
+  title: "温控"
+  status: temps.length ? levels[level].label : ""
+  statusColor: levels[level].color
+  // Its temperature toward its Max (100 °C for chips, 80 for SSDs). The
+  // ring stays orange; the capsule carries the level.
+  ringColor: card.view.host.theme.system.orange
+  value: hottest ? hottest.value / ((hottest.ssd ? 50 : 70) + 30) * 100 : 0
+  ringText: hottest ? Math.round(hottest.value) + "°" : "—"
+  caption: hottest ? hottest.label : ""
+  rows: temps.map(function(t) { return { label: t.label, value: Math.round(t.value) + " °C" } })
 }

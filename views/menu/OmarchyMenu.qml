@@ -2,9 +2,11 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "../../components"
+import "../../components/IconSource.js" as IconSource
 // Omarchy's own menu model: parsing, merging your overrides, conditions,
 // labels, and search ranking all behave exactly like its menu.
 import "file:///usr/share/omarchy/shell/plugins/menu/MenuModel.js" as MenuModel
+import "file:///usr/share/omarchy/shell/services/AppSearch.js" as AppSearch
 
 // The Omarchy menu in the island: Omarchy's default menu merged with your
 // ~/.config/omarchy/extensions/omarchy-menu.jsonc. Enter (or →) opens a
@@ -13,12 +15,14 @@ import "file:///usr/share/omarchy/shell/plugins/menu/MenuModel.js" as MenuModel
 // everything under it, showing where each result lives.
 ListPicker {
   id: menu
-  placeholder: activeMenu === "root" ? "搜索" : MenuModel.pathFor(items_, activeMenu)
+  placeholder: activeMenu === "root"
+    ? (host.addons.option("ask", "menuSearch") ? ["Search"].concat(host.addons.launcherHints).join(" or ") : "Search")
+    : MenuModel.pathFor(items_, activeMenu)
   emptyText: "无匹配项"
   rowHeight: 46
   visibleRows: 9
   items: rows
-  onChosen: function(entry) { activate(entry) }
+  onChosen: function(entry) { if (entry && entry.addonRow) entry.run(); else activate(entry) }
   onKeyFilter: function(event) {
     var empty = query === ""
     if (event.key === Qt.Key_Escape && activeMenu !== "root") { goBack(); event.accepted = true }
@@ -44,6 +48,7 @@ ListPicker {
   }
 
   readonly property string omarchyPath: Quickshell.env("OMARCHY_PATH") || "/usr/share/omarchy"
+  property var launcher: null
 
   // ---------- Menu data ----------
 
@@ -76,7 +81,42 @@ ListPicker {
     var merged = MenuModel.mergeMenuSources(defaultItems, userItems)
     items_ = merged.items
     itemOrder = merged.itemOrder
+    mergeApps()
     evaluateGuards()
+  }
+
+  readonly property bool searchApps: !!host.settings.menuApps && !!launcher && typeof MenuModel.mergeAppRows === "function"
+  readonly property var hiddenApps: launcher ? launcher.hiddenIds : ({})
+  onSearchAppsChanged: mergeApps()
+  onHiddenAppsChanged: mergeApps()
+  Connections {
+    target: DesktopEntries.applications
+    function onValuesChanged() { menu.mergeApps() }
+  }
+  function mergeApps() {
+    if (typeof MenuModel.mergeAppRows !== "function") return
+    var rows = []
+    if (searchApps) {
+      var hidden = hiddenApps
+      AppSearch.sortedEntries(DesktopEntries.applications.values || [], "", function(entry) {
+        return !!hidden[String(entry.id || "")]
+      }).forEach(function(row) {
+        var app = row.entry
+        var appId = String(app.id || "")
+        if (!appId) return
+        var subtext = AppSearch.entrySubtext(app)
+        var aliases = subtext ? [subtext] : []
+        try {
+          if (app.keywords && typeof app.keywords.join === "function") aliases = aliases.concat(app.keywords)
+        } catch (e) { }
+        rows.push({ id: "apps." + appId, parent: "apps", kind: "app", icon: "", appIcon: String(app.icon || ""),
+          appId: appId, label: AppSearch.entryName(app), title: "", target: "", description: subtext,
+          action: "", provider: "", aliases: aliases, when: "", checked: "", order: 0 })
+      })
+    }
+    var merged = MenuModel.mergeAppRows(items_, itemOrder, rows)
+    items_ = merged.items
+    itemOrder = merged.itemOrder
   }
 
   // `when` (show/hide) and `checked` (✓) conditions, run as one batch the
@@ -220,7 +260,14 @@ ListPicker {
       }
     }
     if (q) list.sort(function(a, b) { return a.score !== b.score ? a.score - b.score : a.path.localeCompare(b.path) })
-    return list.map(function(r) { r.key = r.itemId; return r })
+    var results = list.map(function(r) { r.key = r.itemId; return r })
+    if (q && host.addons.option("ask", "menuSearch")) {
+      var addonRows = host.addons.launcherRows(q)
+      var first = addonRows.filter(function(row) { return row.first || !results.length })
+      var last = addonRows.filter(function(row) { return first.indexOf(row) === -1 })
+      return first.concat(results, last)
+    }
+    return results
   }
 
   function openMenu(id, push) {
@@ -253,6 +300,7 @@ ListPicker {
     // The Apps submenu is a native list in Omarchy's menu; the island's
     // launcher covers it.
     if (row.provider === "apps") { host.view = "apps"; return }
+    if (row.kind === "app") { if (launcher) launcher.launch({ id: row.appId }); return }
     if (row.kind === "menu" || row.kind === "link") openMenu(row.target || row.itemId, true)
     else if (row.action) run(row.action)
   }
@@ -263,20 +311,51 @@ ListPicker {
       property var entry: ({})
       property bool selected: false
       readonly property bool isMenu: entry.kind === "menu" || entry.kind === "link"
+      readonly property bool isAddon: !!(entry && entry.addonRow)
+      readonly property bool isApp: entry.kind === "app"
 
+      Rectangle {
+        id: addonTile
+        visible: menuRow.isAddon
+        anchors.left: parent.left
+        anchors.verticalCenter: parent.verticalCenter
+        width: 28; height: 28; radius: 8
+        color: menuRow.isAddon && menuRow.entry.tile ? menuRow.entry.tile : menu.host.theme.fill("subtle")
+        Text {
+          anchors.centerIn: parent
+          visible: menuRow.isAddon
+          text: menuRow.isAddon ? String(menuRow.entry.glyph || "") : ""
+          color: (menuRow.entry && menuRow.entry.ink) || "#ffffff"
+          font.family: menu.host.theme.fontFamily
+          font.pixelSize: menu.host.theme.px(15)
+        }
+      }
+      Image {
+        id: appIcon
+        anchors.centerIn: icon
+        width: 24; height: 24
+        visible: menuRow.isApp && status === Image.Ready
+        source: menuRow.isApp ? IconSource.source(menuRow.entry.appIcon) : ""
+        sourceSize.width: 48
+        sourceSize.height: 48
+        fillMode: Image.PreserveAspectFit
+        asynchronous: true
+      }
       Text {
         id: icon
+        visible: !menuRow.isAddon
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
         width: 24
         horizontalAlignment: Text.AlignHCenter
-        text: String(menuRow.entry.icon || "")
+        text: menuRow.isApp ? "󰀻" : String(menuRow.entry.icon || "")
+        opacity: appIcon.visible ? 0 : 1
         color: menu.host.theme.muted
         font.family: menuRow.entry.iconFont || menu.host.theme.fontFamily
         font.pixelSize: menu.host.theme.px(17)
       }
       Column {
-        anchors.left: icon.right
+        anchors.left: menuRow.isAddon ? addonTile.right : icon.right
         anchors.leftMargin: 12
         anchors.right: chevron.left
         anchors.rightMargin: 8
@@ -289,7 +368,8 @@ ListPicker {
           elide: Text.ElideRight
           color: menu.host.theme.text
           font.family: menu.host.theme.textFontFamily
-          font.pixelSize: menu.host.theme.px(14)
+          font.letterSpacing: menu.host.theme.tracking(menu.host.theme.textFontFamily, menu.host.theme.px(15))
+          font.pixelSize: menu.host.theme.px(15)
           font.weight: Font.Medium
         }
         Text {
@@ -300,6 +380,7 @@ ListPicker {
           elide: Text.ElideRight
           color: menu.host.theme.muted
           font.family: menu.host.theme.textFontFamily
+          font.letterSpacing: menu.host.theme.tracking(menu.host.theme.textFontFamily, menu.host.theme.px(11))
           font.pixelSize: menu.host.theme.px(11)
         }
       }

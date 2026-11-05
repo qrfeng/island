@@ -13,7 +13,7 @@ Item {
   readonly property var theme: host.theme
   readonly property var now: weather.current
   readonly property bool showing: !!now
-  readonly property color textMuted: theme.withAlpha(theme.text, 0.6)
+  readonly property color textMuted: theme.secondary
 
   // The icon glyph's side bearing and the text's line spacing leave room
   // the padding doesn't see; pulling them in keeps the card's visible
@@ -33,10 +33,11 @@ Item {
   Keys.onEscapePressed: host.view = "rest"
 
   function degrees(value) { return Math.round(value) + "°" }
-  // 17 → "17", or "5PM" without the 24-hour clock, as Apple writes them.
+  // 17 → "17:00", or "5PM" without the 24-hour clock; a bare "17" read like
+  // the temperature under it.
   function hourText(hour) {
-    if (host.settings.clock24h) return (hour < 10 ? "0" : "") + hour
-    return (hour < 12 ? "上午" : "下午") + ((hour + 11) % 12 + 1)
+    if (host.settings.clock24h) return (hour < 10 ? "0" : "") + hour + ":00"
+    return ((hour + 11) % 12 + 1) + (hour < 12 ? "上午" : "下午")
   }
   // A chance of rain under this (%) isn't shown.
   readonly property int rainShown: 20
@@ -84,7 +85,8 @@ Item {
           elide: Text.ElideRight
           color: view.ink
           font.family: view.theme.textFontFamily
-          font.pixelSize: view.theme.px(20)
+          font.features: { "tnum": 1 }
+          font.pixelSize: view.theme.px(22)
           font.weight: Font.Medium
           font.letterSpacing: -0.3
         }
@@ -95,6 +97,8 @@ Item {
           elide: Text.ElideRight
           color: view.inkMuted
           font.family: view.theme.textFontFamily
+          font.letterSpacing: view.theme.tracking(view.theme.textFontFamily, view.theme.px(15))
+          font.features: { "tnum": 1 }
           font.pixelSize: view.theme.px(15)
           font.weight: Font.Normal
         }
@@ -107,6 +111,7 @@ Item {
         text: view.now ? view.degrees(view.now.temperature) : ""
         color: view.ink
         font.family: view.theme.textFontFamily
+        font.features: { "tnum": 1 }
         font.pixelSize: view.theme.px(46)
         font.weight: Font.Light
         font.letterSpacing: -1
@@ -131,6 +136,8 @@ Item {
             text: modelData.now ? "现在" : view.hourText(modelData.hour)
             color: view.inkMuted
             font.family: view.theme.textFontFamily
+            font.letterSpacing: view.theme.tracking(view.theme.textFontFamily, view.theme.px(13))
+            font.features: { "tnum": 1 }
             font.pixelSize: view.theme.px(13)
             font.weight: Font.Medium
           }
@@ -155,6 +162,8 @@ Item {
               text: modelData.rain + "%"
               color: "#5ac8fa"
               font.family: view.theme.textFontFamily
+              font.letterSpacing: view.theme.tracking(view.theme.textFontFamily, view.theme.px(10))
+              font.features: { "tnum": 1 }
               font.pixelSize: view.theme.px(10)
               font.weight: Font.Bold
             }
@@ -164,6 +173,8 @@ Item {
             text: Math.round(modelData.temperature)
             color: view.ink
             font.family: view.theme.textFontFamily
+            font.letterSpacing: view.theme.tracking(view.theme.textFontFamily, view.theme.px(15))
+            font.features: { "tnum": 1 }
             font.pixelSize: view.theme.px(15)
             font.weight: Font.Medium
             Text {
@@ -198,6 +209,8 @@ Item {
         : "无法连接 Open-Meteo"
       color: notice.status === "loading" ? view.textMuted : view.theme.text
       font.family: view.theme.textFontFamily
+      font.letterSpacing: view.theme.tracking(view.theme.textFontFamily, view.theme.px(15))
+      font.features: { "tnum": 1 }
       font.pixelSize: view.theme.px(15)
     }
     Rectangle {
@@ -216,7 +229,9 @@ Item {
         text: notice.needsCity ? "打开设置" : "重试"
         color: view.theme.accentText
         font.family: view.theme.textFontFamily
-        font.pixelSize: view.theme.px(14)
+        font.letterSpacing: view.theme.tracking(view.theme.textFontFamily, view.theme.px(13))
+        font.features: { "tnum": 1 }
+        font.pixelSize: view.theme.px(13)
         font.weight: Font.Medium
       }
       MouseArea {

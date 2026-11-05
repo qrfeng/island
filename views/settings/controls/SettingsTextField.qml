@@ -1,7 +1,7 @@
 import QtQuick
 import "../../../components"
 
-// One-line text field. `committed` fires with the trimmed text on Enter or
+// One-line text field, inset as macOS's, with its focus ring. `committed` fires with the trimmed text on Enter or
 // when the field loses focus, only if it changed; Esc puts back `value`.
 // `view` is the SettingsView, for its colours.
 Rectangle {
@@ -9,21 +9,45 @@ Rectangle {
   required property var view
   property string value: ""
   property string placeholder: ""
+  // Shows dots, for a password.
+  property bool secret: false
+  // Forgets the text once committed: a password that's written, never shown.
+  property bool writeOnly: false
+  // A glyph before the text (a pin for a place), or none.
+  property string icon: ""
   signal committed(string value)
+  // As it's typed, before it's committed.
+  signal edited(string value)
   implicitWidth: 200
   implicitHeight: 28
   radius: 6
-  color: input.activeFocus || fieldMouse.containsMouse ? field.view.wellHover : field.view.well
-  border.width: input.activeFocus ? 2 : 0
-  border.color: field.view.host.theme.withAlpha(field.view.accent, 0.6)
+  color: field.view.host.theme.solid(fieldMouse.containsMouse && !input.activeFocus ? "subtle" : "quiet")
+  border.width: 1
+  border.color: field.view.host.theme.fill(input.activeFocus ? "strong" : "raised")
   Behavior on color { MotionColorAnimation { theme: field.view.host.theme } }
+  // Focus ring: settles in from slightly larger, like macOS's.
+  Rectangle {
+    anchors.centerIn: parent
+    width: parent.width + 6
+    height: parent.height + 6
+    radius: parent.radius + 3
+    color: "transparent"
+    border.width: 3
+    border.color: field.view.host.theme.accentFill("ring")
+    opacity: input.activeFocus ? 1 : 0
+    scale: input.activeFocus ? 1 : 1.12
+    Behavior on opacity { MotionAnimation { theme: field.view.host.theme; pace: "fade"; curve: "fade" } }
+    Behavior on scale { MotionAnimation { theme: field.view.host.theme; pace: "standard" } }
+  }
 
   onValueChanged: if (!input.activeFocus) input.text = value
   Component.onCompleted: input.text = value
   function commit() {
-    var next = input.text.trim()
+    // A password's spaces are its own.
+    var next = field.secret ? input.text : input.text.trim()
     input.text = next
     if (next !== field.value) field.committed(next)
+    if (field.writeOnly) input.text = ""
   }
 
   MouseArea {
@@ -42,19 +66,33 @@ Rectangle {
     color: field.view.textMuted
     font: input.font
   }
+  Text {
+    id: fieldIcon
+    visible: field.icon !== ""
+    anchors.left: parent.left
+    anchors.leftMargin: 9
+    anchors.verticalCenter: parent.verticalCenter
+    text: field.icon
+    color: field.view.textMuted
+    font.family: field.view.host.theme.fontFamily
+    font.pixelSize: field.view.host.theme.px(14)
+  }
   TextInput {
     id: input
     anchors.left: parent.left
-    anchors.leftMargin: 10
+    anchors.leftMargin: field.icon !== "" ? 30 : 10
     anchors.right: parent.right
     anchors.rightMargin: 10
     anchors.verticalCenter: parent.verticalCenter
     clip: true
+    echoMode: field.secret ? TextInput.Password : TextInput.Normal
     color: field.view.text
     selectionColor: field.view.accent
     selectedTextColor: field.view.accentInk
     font.family: field.view.host.theme.textFontFamily
-    font.pixelSize: field.view.detailFontSize - 1
+    font.letterSpacing: field.view.host.theme.tracking(field.view.host.theme.textFontFamily, field.view.detailFontSize)
+    font.pixelSize: field.view.detailFontSize
+    onTextEdited: field.edited(field.secret ? text : text.trim())
     onAccepted: { field.commit(); field.view.forceActiveFocus() }
     onActiveFocusChanged: if (!activeFocus) field.commit()
     Keys.onEscapePressed: function(event) {

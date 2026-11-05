@@ -8,11 +8,12 @@ import "file:///usr/share/omarchy/shell/plugins/clipboard/ClipboardHistory.js" a
 // and "Copied" trailing in the accent. Fed by the history Omarchy's
 // clipboard plugin records (see Island.qml). Clicking it opens the clipboard
 // history.
-Item {
+IslandPill {
   id: pill
-  required property var host
   readonly property var entry: host.clipboard.last
-  readonly property bool shown: host.clipboardPill
+  shown: host.clipboardPill
+  pillWidth: 320
+  function clicked(mouse) { host.view = "clipboard" }
   // Copied files: file:// URIs (most apps), or plain absolute paths, one per
   // line (Nautilus).
   readonly property var files: {
@@ -30,9 +31,7 @@ Item {
   }
   readonly property bool thumbnailReady: thumbnail.status === Image.Ready
 
-  opacity: shown ? 1 : 0
-  visible: opacity > 0.01
-  Behavior on opacity { MotionAnimation { theme: pill.host.theme; pace: "fade"; curve: "fade" } }
+  PillReveal { id: reveal; theme: pill.host.theme; shown: pill.shown }
 
   // Leading: the thumbnail, or the symbol, settling gently into place.
   Item {
@@ -41,8 +40,8 @@ Item {
     anchors.leftMargin: 10
     anchors.verticalCenter: parent.verticalCenter
     width: 26; height: 26
-    scale: pill.shown ? 1 : 0.86
-    Behavior on scale { MotionAnimation { theme: pill.host.theme; pace: "expressive" } }
+    opacity: reveal.leadingIn
+    PillPart { progress: reveal.leadingIn }
     ClippingRectangle {
       anchors.fill: parent
       visible: pill.thumbnailReady
@@ -71,6 +70,8 @@ Item {
 
   // Middle: what was copied.
   Text {
+    opacity: reveal.middleIn
+    PillPart { progress: reveal.middleIn; scaleFrom: 0.94 }
     anchors.left: leading.right
     anchors.leftMargin: 10
     anchors.right: trailing.left
@@ -101,6 +102,7 @@ Item {
   // Trailing: the status, a beat after the rest.
   Text {
     id: trailing
+    PillPart { progress: reveal.trailingIn }
     anchors.right: parent.right
     anchors.rightMargin: 16
     anchors.verticalCenter: parent.verticalCenter
@@ -110,12 +112,6 @@ Item {
     font.pixelSize: pill.host.theme.px(13)
     font.weight: Font.DemiBold
     font.letterSpacing: -0.2
-    opacity: pill.shown ? 1 : 0
-    Behavior on opacity {
-      SequentialAnimation {
-        PauseAnimation { duration: pill.shown ? pill.host.theme.contentRevealDelay : 0 }
-        MotionAnimation { theme: pill.host.theme; pace: "standard" }
-      }
-    }
+    opacity: reveal.trailingIn
   }
 }

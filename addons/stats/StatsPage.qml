@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Shapes
 import "../../components"
 import "../../views/settings/controls"
 
@@ -19,22 +20,25 @@ ColumnLayout {
   readonly property var memory: latest ? latest.memory : null
   readonly property var gpus: latest ? latest.gpus : []
 
-  readonly property color red: "#ff453a"
-  readonly property color blue: "#0a84ff"
-  readonly property color green: "#30d158"
-  readonly property color yellow: "#ffd60a"
-  readonly property color orange: "#ff9f0a"
-  readonly property color teal: "#64d2ff"
-  readonly property color gray: "#8e8e93"
+  readonly property color red: page.view.host.theme.system.red
+  readonly property color blue: page.view.host.theme.system.blue
+  readonly property color green: page.view.host.theme.system.green
+  readonly property color yellow: page.view.host.theme.system.yellow
+  readonly property color orange: page.view.host.theme.system.orange
+  readonly property color teal: page.view.host.theme.system.cyan
+  readonly property color purple: page.view.host.theme.system.purple
+  readonly property color gray: page.view.host.theme.system.gray
 
   // Formatting, shared with the table.
-  function bytes(b) {
+  // `fixed` keeps one decimal ("7.0 GB"), for a column of figures.
+  function bytes(b, fixed) {
     if (b === null || b === undefined) return "—"
     var units = ["bytes", "KB", "MB", "GB", "TB"]
     var i = 0
     while (Math.abs(b) >= 1000 && i < units.length - 1) { b /= 1000; i++ }
     if (i === 0) return Math.round(b) + " bytes"
-    return (b >= 100 || i === 1 ? Math.round(b) : b.toFixed(1)) + " " + units[i]
+    // Whole numbers without ".0", as macOS writes them ("1 TB").
+    return (b >= 100 || i === 1 ? Math.round(b) : fixed ? b.toFixed(1) : Number(b.toFixed(1))) + " " + units[i]
   }
   function temperature(v) { return v === null || v === undefined ? "—" : Math.round(v) + " °C" }
   // Memory pressure, from the share of the last 10 s some task waited on
@@ -45,62 +49,119 @@ ColumnLayout {
   // Load: under a quarter Low, Normal, Busy past 60%, High past 85%.
   function loadName(v) { return v >= 85 ? "高" : v >= 60 ? "偏高" : v >= 25 ? "正常" : "低" }
   function loadColor(v) { return v >= 85 ? red : v >= 60 ? yellow : green }
+  function capitalized(name) { return name.charAt(0).toUpperCase() + name.slice(1) }
   function round(v) { return v === null || v === undefined ? "—" : Math.round(v) + "%" }
 
-  // The cards, 10 apart each way.
+  // Until the first reading comes in (about a second), a spinner in place of
+  // the groups, so nothing shows empty or jumps as it fills; then they all
+  // fade in at once and the rings sweep up from zero.
+  readonly property bool ready: !!latest
+  // The spinner fades out over the groups as they fade in: it gives up its
+  // height at once and stays drawn where it was until it's gone.
+  Item {
+    id: loading
+    opacity: page.ready ? 0 : 1
+    visible: opacity > 0.01
+    Behavior on opacity { MotionAnimation { theme: page.view.host.theme; pace: page.ready ? "exit" : "fade"; curve: "fade" } }
+    Layout.fillWidth: true
+    Layout.preferredHeight: page.ready ? 0 : 240
+    Column {
+      anchors.horizontalCenter: parent.horizontalCenter
+      y: 120 - height / 2
+      spacing: 10
+      Item {
+        id: spinner
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: 22
+        height: 22
+        Shape {
+          anchors.fill: parent
+          preferredRendererType: Shape.CurveRenderer
+          ShapePath {
+            fillColor: "transparent"
+            strokeColor: page.view.textMuted
+            strokeWidth: 2.5
+            capStyle: ShapePath.RoundCap
+            PathAngleArc {
+              centerX: 11; centerY: 11; radiusX: 9; radiusY: 9
+              startAngle: 0; sweepAngle: 270
+            }
+          }
+        }
+        RotationAnimator on rotation {
+          running: loading.visible && page.shown
+          from: 0
+          to: 360
+          duration: 900
+          loops: Animation.Infinite
+        }
+      }
+      Text {
+        anchors.horizontalCenter: parent.horizontalCenter
+        text: "加载中…"
+        color: page.view.textMuted
+        font.family: page.view.host.theme.textFontFamily
+        font.letterSpacing: page.view.host.theme.tracking(page.view.host.theme.textFontFamily, page.view.detailCaptionFontSize)
+        font.features: { "tnum": 1 }
+        font.pixelSize: page.view.detailCaptionFontSize
+      }
+    }
+  }
+
+  // The groups, 20 apart down and 10 across, as the other panes' groups.
   ColumnLayout {
     Layout.fillWidth: true
-    spacing: 10
+    spacing: 20
+    // Takes back the spacing after the collapsed spinner while it fades.
+    Layout.topMargin: loading.visible ? -page.spacing : 0
+    opacity: page.ready ? 1 : 0
+    visible: opacity > 0.01
+    Behavior on opacity { MotionAnimation { theme: page.view.host.theme; pace: "fade"; curve: "fade" } }
 
-    // CPU and Memory ---------------------------------------------------------
-    RowLayout {
+    // CPU and Memory, then the GPUs and how hot it all runs, two to a row;
+    // Thermal takes a whole row when it would be alone. Each card carries
+    // its own title and status.
+    GridLayout {
       Layout.fillWidth: true
-      spacing: 10
+      columns: 2
+      columnSpacing: 12
+      rowSpacing: 12
       StatCard {
+        id: cpuCard
+        readonly property real busy: page.cpu ? page.cpu.user + page.cpu.system : 0
         view: page.view
         Layout.fillWidth: true
         Layout.preferredWidth: 1
         Layout.fillHeight: true
-        icon: "󰻠"
-        iconColor: page.blue
         title: "CPU"
-        readonly property real busy: page.cpu ? page.cpu.user + page.cpu.system : 0
+        status: page.cpu ? page.loadName(busy) : ""
+        statusColor: page.loadColor(busy)
         value: busy
+        caption: "in use"
+        ringColor: page.blue
         rows: [
           { label: "用户", value: page.round(page.cpu && page.cpu.user) },
           { label: "系统", value: page.round(page.cpu && page.cpu.system) },
           { label: "空闲", value: page.round(page.cpu && page.cpu.idle) }
         ]
-        status: page.cpu ? page.loadName(busy) : ""
-        statusColor: page.loadColor(busy)
       }
       StatCard {
         view: page.view
         Layout.fillWidth: true
         Layout.preferredWidth: 1
         Layout.fillHeight: true
-        icon: "󰍛"
-        iconColor: page.green
-        ringColor: page.green
         title: "内存"
+        status: page.memory ? page.pressureName(page.memory.pressure) : ""
+        statusColor: page.memory ? page.pressureColor(page.memory.pressure) : page.green
+        ringColor: page.purple
+        caption: "in use"
         value: page.memory ? page.memory.used / page.memory.total * 100 : 0
         rows: page.memory ? [
           { label: "已用", value: page.bytes(page.memory.used) },
           { label: "可用", value: page.bytes(page.memory.total - page.memory.used) },
-          { label: "交换区", value: page.bytes(page.memory.swapUsed) }
+          { label: "交换区", value: page.memory.swapUsed ? page.bytes(page.memory.swapUsed) : "None" }
         ] : []
-        status: page.memory ? page.pressureName(page.memory.pressure) : ""
-        statusColor: page.memory ? page.pressureColor(page.memory.pressure) : page.green
       }
-    }
-
-    // The GPUs, then how hot it all runs, two to a row; Thermal takes a whole
-    // row when it would be alone ----------------------------------------------
-    GridLayout {
-      Layout.fillWidth: true
-      columns: 2
-      columnSpacing: 10
-      rowSpacing: 10
       Repeater {
         // By count: each reading's new array would otherwise rebuild the
         // cards (and replay their rings) every second.
@@ -113,16 +174,15 @@ ColumnLayout {
           Layout.fillWidth: true
           Layout.preferredWidth: 1
           Layout.fillHeight: true
-          icon: "󰢮"
-          iconColor: page.teal
-          ringColor: page.teal
           title: page.gpus.length > 1 ? "GPU " + (index + 1) : "GPU"
-          value: gpu.usage || 0
-          rows: (gpu.temp != null ? [{ label: "温度", value: page.temperature(gpu.temp) }] : [])
-            .concat(gpu.vramTotal ? [{ label: "VRAM", value: page.bytes(gpu.vramUsed) }] : [])
-            .concat(gpu.power != null ? [{ label: "功耗", value: gpu.power.toFixed(0) + " W" }] : [])
           status: gpu.usage != null ? page.loadName(gpu.usage) : ""
           statusColor: page.loadColor(gpu.usage || 0)
+          ringColor: page.teal
+          caption: "in use"
+          value: gpuCard.gpu.usage || 0
+          rows: (gpuCard.gpu.temp != null ? [{ label: "温度", value: page.temperature(gpuCard.gpu.temp) }] : [])
+            .concat(gpuCard.gpu.vramTotal ? [{ label: "显存", value: page.bytes(gpuCard.gpu.vramUsed) }] : [])
+            .concat(gpuCard.gpu.power != null ? [{ label: "电源", value: gpuCard.gpu.power.toFixed(0) + " W" }] : [])
         }
       }
       ThermalCard {
@@ -145,6 +205,11 @@ ColumnLayout {
     // Storage, as System Settings shows it: each volume's name and how much
     // of it is used, a thick bar, and what's used and available. The
     // startup disk comes first.
+    Section {
+      view: page.view
+      visible: storage.volumes.length > 0
+      Layout.fillWidth: true
+      title: "存储"
     Card {
       id: storage
       readonly property var volumes: {
@@ -152,34 +217,17 @@ ColumnLayout {
         return all.filter(function(v) { return v.mount === "/" }).concat(all.filter(function(v) { return v.mount !== "/" }))
       }
       view: page.view
-      visible: volumes.length > 0
+      flat: true
       Layout.fillWidth: true
-      implicitHeight: storageBody.implicitHeight + 32
+      implicitHeight: storageBody.implicitHeight + 28
 
       ColumnLayout {
         id: storageBody
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.margins: 16
+        anchors.margins: 14
         spacing: 14
-        RowLayout {
-          Layout.fillWidth: true
-          spacing: 8
-          Text {
-            text: "󰋊"
-            color: page.gray
-            font.family: page.view.host.theme.fontFamily
-            font.pixelSize: page.view.host.theme.px(16)
-          }
-          Text {
-            text: "存储"
-            color: page.view.text
-            font.family: "Adwaita Sans"
-            font.pixelSize: page.view.detailFontSize + 1
-            font.weight: Font.DemiBold
-          }
-        }
         // By count, so a new reading updates the volumes in place.
         Repeater {
           model: storage.volumes.length
@@ -191,42 +239,71 @@ ColumnLayout {
             readonly property bool full: modelData.used / modelData.size > 0.9
             Layout.fillWidth: true
             spacing: 8
+            // The rule between volumes runs the card's full width.
             Rectangle {
               visible: volume.index > 0
               Layout.fillWidth: true
+              Layout.leftMargin: -14
+              Layout.rightMargin: -14
               Layout.preferredHeight: 1
               Layout.bottomMargin: 6
               color: page.view.divider
             }
             RowLayout {
               Layout.fillWidth: true
+              spacing: 10
+              PaneIcon {
+                view: page.view
+                Layout.preferredWidth: 24
+                Layout.preferredHeight: 24
+                // A drive for the startup disk, a server for the rest.
+                glyph: volume.modelData.mount === "/" ? "󰣳" : "󰒋"
+                tint: page.gray
+              }
+              // The volume's name as the file manager shows it (its label,
+              // else its folder's), then where it's mounted.
               Text {
-                Layout.fillWidth: true
-                text: volume.modelData.mount === "/" ? "启动磁盘" : volume.modelData.mount.split("/").pop() || volume.modelData.mount
+                text: volume.modelData.mount === "/" ? "Startup Disk" : volume.modelData.label || page.capitalized(volume.modelData.mount.split("/").pop() || volume.modelData.mount)
                 elide: Text.ElideRight
+                Layout.maximumWidth: implicitWidth
                 color: page.view.text
-                font.family: "Adwaita Sans"
+                font.family: page.view.host.theme.textFontFamily
+                font.letterSpacing: page.view.host.theme.tracking(page.view.host.theme.textFontFamily, page.view.detailFontSize)
+                font.features: { "tnum": 1 }
                 font.pixelSize: page.view.detailFontSize
                 font.weight: Font.DemiBold
               }
+              // Where it's mounted; not for the startup disk, whose "/"
+              // alone reads as a stray mark.
               Text {
-                text: "已用" + page.bytes(volume.modelData.used) + "，共" + page.bytes(volume.modelData.size)
+                Layout.fillWidth: true
+                text: volume.modelData.mount === "/" ? "" : volume.modelData.mount
+                elide: Text.ElideMiddle
                 color: page.view.textMuted
-                font.family: "Adwaita Sans"
-                font.pixelSize: page.view.host.theme.px(13)
+                font.family: page.view.host.theme.textFontFamily
+                font.letterSpacing: page.view.host.theme.tracking(page.view.host.theme.textFontFamily, page.view.detailCaptionFontSize)
+                font.features: { "tnum": 1 }
+                font.pixelSize: page.view.detailCaptionFontSize
+              }
+              Text {
+                text: page.bytes(volume.modelData.used) + "已用" + page.bytes(volume.modelData.size) + "，共"
+                color: page.view.textMuted
+                font.family: page.view.host.theme.textFontFamily
+                font.letterSpacing: page.view.host.theme.tracking(page.view.host.theme.textFontFamily, page.view.detailCaptionFontSize)
+                font.pixelSize: page.view.detailCaptionFontSize
                 font.features: { "tnum": 1 }
               }
             }
             UsageBar {
               view: page.view
               Layout.fillWidth: true
-              barHeight: 18
-              barRadius: 5
+              barHeight: 10
+              squareLegend: true
               total: volume.modelData.size
               segments: [
                 { label: "已用", value: volume.modelData.used, color: volume.full ? page.red : page.blue,
                   text: page.bytes(volume.modelData.used) },
-                { label: "可用", value: 0, color: page.view.host.theme.withAlpha(page.view.text, 0.25),
+                { label: "Available", value: 0, color: page.view.host.theme.fill("stronger"),
                   text: page.bytes(volume.free) }
               ]
             }
@@ -234,17 +311,86 @@ ColumnLayout {
         }
       }
     }
+    }
   }
 
-  // Processes, on a card like the others: its title and search, then the
-  // table, each of your rows with its own ⓧ to quit it ----------------------
-  ColumnLayout {
+  // Processes, in a box like the others: its title and search above, then
+  // the table, each of your rows with its own ⓧ to quit it ----------------
+  Section {
     Layout.fillWidth: true
-    spacing: 8
+    visible: page.ready
+    opacity: page.ready ? 1 : 0
+    Behavior on opacity { MotionAnimation { theme: page.view.host.theme; pace: "fade"; curve: "fade" } }
+    view: page.view
+    title: "进程"
+    count: page.ready ? String(table.total) : ""
+    accessory: [
+      // Search, filtering as you type; inset as the Settings text fields,
+      // with their focus ring.
+      Rectangle {
+        width: 170
+        height: 28
+        radius: 8
+        color: page.view.host.theme.solid("quiet")
+        border.width: 1
+        border.color: page.view.host.theme.fill(filter.activeFocus ? "strong" : "raised")
+        Rectangle {
+          anchors.centerIn: parent
+          width: parent.width + 6
+          height: parent.height + 6
+          radius: parent.radius + 3
+          color: "transparent"
+          border.width: 3
+          border.color: page.view.host.theme.accentFill("ring")
+          opacity: filter.activeFocus ? 1 : 0
+          scale: filter.activeFocus ? 1 : 1.12
+          Behavior on opacity { MotionAnimation { theme: page.view.host.theme; pace: "fade"; curve: "fade" } }
+          Behavior on scale { MotionAnimation { theme: page.view.host.theme; pace: "standard" } }
+        }
+        Text {
+          x: 8
+          anchors.verticalCenter: parent.verticalCenter
+          text: "󰍉"
+          color: page.view.textMuted
+          font.family: page.view.host.theme.fontFamily
+          font.pixelSize: page.view.host.theme.px(13)
+        }
+        Text {
+          x: 26
+          anchors.verticalCenter: parent.verticalCenter
+          visible: filter.text === ""
+          text: "筛选进程"
+          color: page.view.textMuted
+          font.family: page.view.host.theme.textFontFamily
+          font.letterSpacing: page.view.host.theme.tracking(page.view.host.theme.textFontFamily, page.view.host.theme.px(13))
+          font.features: { "tnum": 1 }
+          font.pixelSize: page.view.host.theme.px(13)
+        }
+        TextInput {
+          id: filter
+          selectionColor: page.view.accent
+          selectedTextColor: page.view.accentInk
+          x: 26
+          width: parent.width - 34
+          anchors.verticalCenter: parent.verticalCenter
+          clip: true
+          color: page.view.text
+          font.family: page.view.host.theme.textFontFamily
+          font.letterSpacing: page.view.host.theme.tracking(page.view.host.theme.textFontFamily, page.view.host.theme.px(13))
+          font.features: { "tnum": 1 }
+          font.pixelSize: page.view.host.theme.px(13)
+          Keys.onEscapePressed: function(event) {
+            if (text !== "") { text = ""; event.accepted = true }
+            else event.accepted = false
+          }
+        }
+      }
+    ]
     Card {
       view: page.view
+      flat: true
       Layout.fillWidth: true
-      implicitHeight: processBody.implicitHeight + 24
+      implicitHeight: processBody.implicitHeight + 16
 
       ColumnLayout {
         id: processBody
@@ -253,68 +399,8 @@ ColumnLayout {
         anchors.top: parent.top
         anchors.leftMargin: 8
         anchors.rightMargin: 8
-        anchors.topMargin: 14
+        anchors.topMargin: 8
         spacing: 10
-
-        RowLayout {
-          Layout.fillWidth: true
-          Layout.leftMargin: 8
-          spacing: 6
-          Text {
-            text: "󰒋"
-            color: page.gray
-            font.family: page.view.host.theme.fontFamily
-            font.pixelSize: page.view.host.theme.px(16)
-          }
-          Text {
-            text: "进程"
-            color: page.view.text
-            font.family: "Adwaita Sans"
-            font.pixelSize: page.view.detailFontSize + 1
-            font.weight: Font.DemiBold
-          }
-          Item { Layout.fillWidth: true }
-          // Search, filtering as you type.
-          Rectangle {
-            Layout.preferredWidth: 140
-            Layout.preferredHeight: 26
-            radius: 7
-            color: page.view.well
-            border.width: filter.activeFocus ? 2 : 0
-            border.color: page.view.host.theme.withAlpha(page.view.accent, 0.6)
-            Text {
-              x: 8
-              anchors.verticalCenter: parent.verticalCenter
-              text: "󰍉"
-              color: page.view.textMuted
-              font.family: page.view.host.theme.fontFamily
-              font.pixelSize: page.view.host.theme.px(13)
-            }
-            Text {
-              x: 26
-              anchors.verticalCenter: parent.verticalCenter
-              visible: filter.text === ""
-              text: "搜索"
-              color: page.view.textMuted
-              font.family: "Adwaita Sans"
-              font.pixelSize: page.view.host.theme.px(13)
-            }
-            TextInput {
-              id: filter
-              x: 26
-              width: parent.width - 34
-              anchors.verticalCenter: parent.verticalCenter
-              clip: true
-              color: page.view.text
-              font.family: "Adwaita Sans"
-              font.pixelSize: page.view.host.theme.px(13)
-              Keys.onEscapePressed: function(event) {
-                if (text !== "") { text = ""; event.accepted = true }
-                else event.accepted = false
-              }
-            }
-          }
-        }
 
         ProcessTable {
           id: table

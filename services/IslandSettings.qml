@@ -23,8 +23,25 @@ Item {
     JsonAdapter {
       id: settingsData
       property real motionScale: 1.5
-      property bool hoverLift: true
       property bool clock24h: true
+      property bool clockAmPm: false
+      property string clockFormat: "time"
+      property string hoverStyle: "none"
+      property bool hoverExpand: hoverStyle === "expand"
+      property bool hoverCapsules: hoverStyle === "capsules"
+      property string glanceLeft1: "workspace"
+      property string glanceLeft2: "battery"
+      property string glanceRight1: "weather"
+      property string glanceRight2: "volume"
+      property bool glanceMediaSatellite: true
+      property bool glanceMediaSatelliteBorder: true
+      property bool capsuleWorkspaces: false
+      property bool capsuleTray: true
+      property bool capsuleSystem: true
+      property bool capsuleEvent: false
+      property bool capsuleWeather: false
+      property bool capsuleNotifications: true
+      property bool capsuleMedia: false
       property bool mediaPill: true
       property bool volumeHud: true
       property bool brightnessHud: true
@@ -39,6 +56,7 @@ Item {
       property bool autoUpdate: true
       property bool downloads: true
       property bool clipboard: true
+      property bool screenRecordingActivity: true
       property bool systemUpdates: true
       property bool batteryActivity: true
       property bool bluetoothActivity: true
@@ -52,7 +70,18 @@ Item {
       property real textScale: 1
       property string controlCenterOrder: "wifi,bluetooth,focus,night,sound,microphone,display"
       property string controlCenterHidden: "game,power,keyboard"
+      // Plugin tiles (addons/plugins) shown in it, as "plugins.<plugin id>"; none until added.
+      property string controlCenterPlugins: ""
       property bool microphoneMuteControl: false
+      property bool stayAwakeControl: false
+      property bool screensaverControl: false
+      property bool screenshotControl: false
+      property bool screenRecordControl: false
+      property bool dictateControl: false
+      property bool reminderControl: false
+      property bool autoHideFullscreen: false
+      property bool autoHideTiling: false
+      property bool menuApps: false
       // Before Ask AI was an addon; carried over and cleared (see Addons.qml).
       property string askAi: ""
       // Addon id → enabled, and addon id → its options (see addons/Addons.qml).

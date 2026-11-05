@@ -8,13 +8,19 @@ Item {
   id: pill
   required property var timer
   readonly property var host: timer.host
-  readonly property color ink: timer.phase === "paused" ? timer.tintDim : timer.tint
+  // Dims and brightens with a short fade on pause and resume.
+  property color ink: timer.phase === "paused" ? timer.tintDim : timer.tint
+  Behavior on ink { MotionColorAnimation { theme: pill.host.theme } }
 
   opacity: timer.pillShown ? 1 : 0
   visible: opacity > 0.01
   Behavior on opacity { MotionAnimation { theme: pill.host.theme; pace: "fade"; curve: "fade" } }
 
+  PillReveal { id: reveal; theme: pill.host.theme; shown: pill.timer.pillShown }
+
   TimerRing {
+    opacity: reveal.leadingIn
+    PillPart { progress: reveal.leadingIn }
     anchors.left: parent.left
     anchors.leftMargin: 13
     anchors.verticalCenter: parent.verticalCenter
@@ -26,13 +32,15 @@ Item {
     thickness: 3
   }
   Text {
+    opacity: reveal.trailingIn
+    PillPart { progress: reveal.trailingIn }
     anchors.right: parent.right
     anchors.rightMargin: 16
     anchors.verticalCenter: parent.verticalCenter
     text: pill.timer.timeText(pill.timer.remaining)
     color: pill.ink
     font.family: pill.host.theme.textFontFamily
-    font.pixelSize: pill.host.theme.px(14)
+    font.pixelSize: pill.host.theme.px(13)
     font.weight: Font.Medium
     font.features: { "tnum": 1, "case": 1 }
     font.letterSpacing: -0.2

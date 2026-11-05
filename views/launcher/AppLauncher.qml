@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
 import "../../components"
+import "../../components/IconSource.js" as IconSource
 // Omarchy's own launcher ranking, so results match its menu exactly.
 import "file:///usr/share/omarchy/shell/services/AppSearch.js" as AppSearch
 
@@ -52,7 +53,10 @@ ListPicker {
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
         width: 36; height: 36; radius: 10
-        color: appRow.isAddon && appRow.entry.tile ? appRow.entry.tile : launcher.host.theme.withAlpha(launcher.host.theme.text, 0.08)
+        // App icons carry their own shape; only glyphs sit on a tile.
+        color: appRow.isAddon && appRow.entry.tile ? appRow.entry.tile
+          : !appRow.isAddon && appIcon.status === Image.Ready ? "transparent"
+          : launcher.host.theme.fill("subtle")
         Text {
           anchors.centerIn: parent
           visible: appRow.isAddon
@@ -64,11 +68,11 @@ ListPicker {
         Image {
           id: appIcon
           anchors.centerIn: parent
-          width: 26; height: 26
+          width: 32; height: 32
           visible: !appRow.isAddon && status === Image.Ready
-          source: appRow.isAddon ? "" : launcher.iconSource(appRow.entry && appRow.entry.icon)
-          sourceSize.width: 52
-          sourceSize.height: 52
+          source: appRow.isAddon ? "" : IconSource.source(appRow.entry && appRow.entry.icon)
+          sourceSize.width: 64
+          sourceSize.height: 64
           fillMode: Image.PreserveAspectFit
           asynchronous: true
         }
@@ -92,8 +96,9 @@ ListPicker {
         elide: Text.ElideRight
         color: launcher.host.theme.text
         font.family: launcher.host.theme.textFontFamily
-        font.pixelSize: launcher.host.theme.px(14)
-        font.weight: Font.DemiBold
+        font.letterSpacing: launcher.host.theme.tracking(launcher.host.theme.textFontFamily, launcher.host.theme.px(15))
+        font.pixelSize: launcher.host.theme.px(15)
+        font.weight: Font.Medium
       }
       // An addon's row: its label and detail, muted, on one line
       // ("Ask Claude" and the question).
@@ -109,8 +114,9 @@ ListPicker {
           text: appRow.isAddon ? appRow.entry.label || "" : ""
           color: launcher.host.theme.text
           font.family: launcher.host.theme.textFontFamily
-          font.pixelSize: launcher.host.theme.px(14)
-          font.weight: Font.DemiBold
+          font.letterSpacing: launcher.host.theme.tracking(launcher.host.theme.textFontFamily, launcher.host.theme.px(15))
+          font.pixelSize: launcher.host.theme.px(15)
+          font.weight: Font.Medium
         }
         Text {
           width: parent.width - askLabel.width - parent.spacing
@@ -119,7 +125,8 @@ ListPicker {
           elide: Text.ElideRight
           color: launcher.host.theme.muted
           font.family: launcher.host.theme.textFontFamily
-          font.pixelSize: launcher.host.theme.px(14)
+          font.letterSpacing: launcher.host.theme.tracking(launcher.host.theme.textFontFamily, launcher.host.theme.px(15))
+          font.pixelSize: launcher.host.theme.px(15)
         }
       }
     }
@@ -169,13 +176,5 @@ ListPicker {
     // .desktop suffix so ids like org.telegram.desktop resolve.
     runner.command = ["uwsm-app", "--", "gtk-launch", String(entry.id) + ".desktop"]
     runner.startDetached()
-  }
-
-  function iconSource(icon) {
-    var value = String(icon || "")
-    if (!value) return ""
-    if (value.indexOf("file://") === 0 || value.indexOf("image://") === 0) return value
-    if (value.charAt(0) === "/") return "file://" + value
-    return Quickshell.iconPath(value, true)
   }
 }

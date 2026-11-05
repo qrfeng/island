@@ -13,8 +13,10 @@ Item {
   // Each addon: id, name, icon (and its color, and optionally iconLayers drawn
   // in its place, see PaneIcon), description, whether it starts enabled, its
   // root file (relative to this folder), and its options
-  // ({ key, label, detail, type: "switch" | "popup" | "text", default, choices,
-  // placeholder }). Its views' keybindings are tagged with its id in
+  // ({ key, label, detail, type: "switch" | "popup" | "segmented" | "text",
+  // default, choices, placeholder, icon (a text field's leading glyph) }).
+  // `describedWith` ({ key, text }) shows that option in the description
+  // once it's set, `text`'s %1 standing for its value. Its views' keybindings are tagged with its id in
   // companion/bindings.sh.
   readonly property var entries: [
     { id: "weather", name: "天气", icon: "󰖐", color: "#1f8ef1", default: false, source: "weather/WeatherAddon.qml",
@@ -23,9 +25,11 @@ Item {
         { glyph: "󰅟", color: "#ffffff", opacity: 0.9, x: 0.45, y: 0.57, size: 0.74 }
       ],
       description: "你所在城市的实时天气",
+      describedWith: { key: "city", text: "%1 的当前天气" },
       options: [
-        { key: "city", label: "城市", detail: "通过 Open-Meteo 查询", type: "text", default: "", placeholder: "例如：上海" },
-        { key: "fahrenheit", label: "华氏度", detail: "以 °F 代替 °C", type: "switch", default: false }
+        { key: "city", label: "城市", detail: "数据来自 Open-Meteo", type: "text", default: "", placeholder: "如：上海", icon: "󰟙" },
+        { key: "fahrenheit", label: "温度", detail: "胶囊上显示的单位", type: "segmented", default: false,
+          choices: [{ label: "°C", value: false }, { label: "°F", value: true }] }
       ] },
     { id: "calendar", name: "日历", icon: "󰃭", color: "#f7f7f7", default: false, source: "calendar/CalendarAddon.qml",
       iconLayers: [
@@ -36,6 +40,16 @@ Item {
       description: "本月日历与当日日程",
       options: [
         { key: "urls", label: "订阅日历", detail: "ICS 链接，用空格分隔", type: "text", default: "", placeholder: "https://…/basic.ics" }
+      ] },
+    // Before the timer, so a call holds the island over a countdown.
+    { id: "meetings", name: "会议", icon: "󰏲", color: "#30d158", default: false, source: "meetings/MeetingsAddon.qml",
+      description: "岛内通话：静音与挂断",
+      options: [
+        { key: "teams", label: "Teams", detail: "应用或浏览器里的通话与会议", type: "switch", default: true },
+        { key: "zoom", label: "缩放", detail: "应用或浏览器里的会议", type: "switch", default: true },
+        { key: "meet", label: "Google Meet", detail: "在浏览器里开会", type: "switch", default: true },
+        { key: "discord", label: "Discord", detail: "应用或浏览器里的通话和语音频道", type: "switch", default: false },
+        { key: "slack", label: "Slack", detail: "应用或浏览器里的语音开黑", type: "switch", default: true }
       ] },
     { id: "timer", name: "计时器", icon: "󰔛", color: "#1c1c1e", default: false, source: "timer/TimerAddon.qml",
       iconLayers: [
@@ -61,28 +75,31 @@ Item {
         { rect: true, color: "#3d8bff", x: 0.5, y: 0.518, width: 1, height: 0.025 }
       ]),
       description: "CPU、内存、GPU、磁盘实时用量" },
-    { id: "tray", name: "系统托盘", icon: "󰀻", color: "#5e5ce6", default: false, source: "tray/TrayAddon.qml",
+    { id: "displays", name: "Displays", icon: "󰖨", color: "#0a84ff", default: true, source: "displays/DisplaysAddon.qml",
+      // macOS's: a white sun, a disc ringed by eight rounded rays.
+      iconLayers: [{ circle: true, color: "#ffffff", x: 0.5, y: 0.5, size: 0.32 }]
+        .concat([0, 1, 2, 3, 4, 5, 6, 7].map(function(i) {
+          var a = i * Math.PI / 4, c = Math.cos(a), s = Math.sin(a)
+          return { line: [[0.5 + 0.25 * c, 0.5 + 0.25 * s], [0.5 + 0.33 * c, 0.5 + 0.33 * s]], color: "#ffffff", width: 0.075 }
+        })),
+      description: "排列显示器并设置模式" },
+    { id: "inputmethod", name: "输入法", icon: "󰍛", color: "#5ac8fa", default: true,
+      source: "inputmethod/InputMethodAddon.qml",
+      // The key the user is actually pressing: a keycap, and the letter on it.
       iconLayers: [
-        { rect: true, color: "#ffffff", opacity: 0.95, x: 0.5, y: 0.26, width: 0.8, height: 0.14, radius: 0.5 },
-        { circle: true, color: "#34c759", x: 0.56, y: 0.26, size: 0.07 },
-        { circle: true, color: "#ff9f0a", x: 0.68, y: 0.26, size: 0.07 },
-        { circle: true, color: "#5e5ce6", x: 0.8, y: 0.26, size: 0.07 },
-        { rect: true, color: "#ffffff", opacity: 0.95, x: 0.66, y: 0.61, width: 0.52, height: 0.46, radius: 0.16 },
-        { rect: true, color: "#c7c7cc", x: 0.66, y: 0.47, width: 0.34, height: 0.05, radius: 0.5 },
-        { rect: true, color: "#5e5ce6", x: 0.66, y: 0.61, width: 0.44, height: 0.12, radius: 0.3 },
-        { rect: true, color: "#ffffff", x: 0.66, y: 0.61, width: 0.34, height: 0.05, radius: 0.5 },
-        { rect: true, color: "#c7c7cc", x: 0.66, y: 0.75, width: 0.34, height: 0.05, radius: 0.5 }
+        { rect: true, color: "#1c1c1e", x: 0.5, y: 0.5, width: 0.94, height: 0.94, radius: 0.26 },
+        { glyph: "󰌌", color: "#5ac8fa", x: 0.34, y: 0.64, size: 0.44 },
+        { glyph: "A", color: "#ffffff", x: 0.68, y: 0.36, size: 0.32 }
       ],
-      description: "应用托盘图标与菜单" },
-    { id: "plugins", name: "插件", icon: "󰐱", color: "#ff9f0a", default: false, source: "plugins/PluginsAddon.qml",
-      iconLayers: [
-        { rect: true, color: "#ffffff", x: 0.33, y: 0.33, width: 0.3, height: 0.3, radius: 0.28 },
-        { rect: true, color: "#ffffff", x: 0.67, y: 0.33, width: 0.3, height: 0.3, radius: 0.28 },
-        { rect: true, color: "#ffffff", x: 0.33, y: 0.67, width: 0.3, height: 0.3, radius: 0.28 },
-        { rect: true, color: "#ffffff", opacity: 0.4, x: 0.67, y: 0.67, width: 0.3, height: 0.3, radius: 0.28 },
-        { glyph: "󰐕", color: "#ffffff", x: 0.67, y: 0.67, size: 0.28 }
-      ],
-      description: "打开与切换 Omarchy 插件" },
+      description: "fcitx5 的中英文：控制中心一键切换，要的话切换时提示",
+      options: [
+        { key: "labels", label: "输入法名称", detail: "把 fcitx5 的内部名改成你看得懂的词，逗号分隔",
+          type: "text", default: "", placeholder: "例如：rime=雾凇拼音,keyboard-us=英文" },
+        // 胶囊只能长在岛顶部（layer panel 跟不到光标，也到不了另一块屏），而他按快捷键切的是
+        // 会话：位置对不上就变成误导，所以默认不弹，状态看控制中心那块磁贴。
+        { key: "popup", label: "切换时弹提示", detail: "胶囊只出现在岛顶部，不在你正在打字的会话旁边；关掉后看「输入法」磁贴",
+          type: "switch", default: false }
+      ] }
     { id: "docker", name: "容器", icon: "\ud83d\udca0", color: "#2496ed", default: false,
       source: "docker/DockerAddon.qml",
       // A container stack: three boxes on a hull, which is what the whale is.
@@ -100,15 +117,6 @@ Item {
         { key: "ctl", label: "读取脚本", detail: "留空自动找已安装的 omarchy-docker 插件",
           type: "text", default: "", placeholder: "~/.config/omarchy/plugins/…/bin/omarchy-docker-ctl" }
       ] },
-    { id: "keyboard", name: "键盘布局", icon: "󰌌", color: "#30b0c7", default: false, source: "keyboard/KeyboardAddon.qml",
-      iconLayers: [{ rect: true, color: "#ffffff", x: 0.5, y: 0.55, width: 0.8, height: 0.5, radius: 0.16 }]
-        .concat([0.41, 0.55].reduce(function(keys, y) {
-          return keys.concat([0.23, 0.365, 0.5, 0.635, 0.77].map(function(x) {
-            return { rect: true, color: "#a9bcc2", x: x, y: y, width: 0.1, height: 0.09, radius: 0.25 }
-          }))
-        }, []))
-        .concat([{ rect: true, color: "#a9bcc2", x: 0.5, y: 0.69, width: 0.5, height: 0.09, radius: 0.4 }]),
-      description: "切换布局时在胶囊上提示" },
     { id: "calculator", name: "计算器", icon: "=", color: "#ff9f0a", default: true,
       source: "calculator/CalculatorAddon.qml",
       // The macOS calculator: a dark key with its screen, and the equals bar.
@@ -119,24 +127,6 @@ Item {
         { rect: true, color: "#ff9f0a", x: 0.5, y: 0.75, width: 0.44, height: 0.085, radius: 0.4 }
       ],
       description: "启动器里输算式，回车复制结果" },
-    { id: "ask", name: "问 AI", icon: "󰚩", color: "#000000", default: true, source: "ask/AskAddon.qml",
-      // Siri's: a glass sphere on black, with a ribbon of light across it,
-      // white in the middle and tinted orange and blue at its edges.
-      iconLayers: [
-        { circle: true, color: "#e5e5ea", opacity: 0.9, x: 0.5, y: 0.5, size: 0.78 },
-        { circle: true, color: "#7c7c82", x: 0.5, y: 0.5, size: 0.75 },
-        { circle: true, color: "#2c2c2e", opacity: 0.75, x: 0.5, y: 0.47, size: 0.62 },
-        { circle: true, color: "#ffffff", opacity: 0.12, x: 0.42, y: 0.32, size: 0.3 },
-        siriWave(0.2, 0.8, 0.012, "#ff9f0a", 0.45, 0.035),
-        siriWave(0.2, 0.8, -0.012, "#64d2ff", 0.45, 0.035),
-        siriWave(0.16, 0.84, 0, "#ffffff", 0.3, 0.09),
-        siriWave(0.24, 0.76, 0, "#ffffff", 0.55, 0.045),
-        siriWave(0.34, 0.66, 0, "#ffffff", 0.95, 0.03)
-      ],
-      description: "启动器的问题由 Pi 在 island 内回答",
-      options: [
-        { key: "web", label: "联网搜索", detail: "可联网查证：更慢，只搜索和阅读网页", type: "switch", default: true }
-      ] },
     { id: "usage", name: "用量", icon: "\uf201", color: "#30d158", default: true,
       source: "usage/AgentsAddon.qml",
       description: "编程 agent 的会话看板与已用 tokens（herdr-core 在跑时看板才有内容）",
@@ -149,6 +139,23 @@ Item {
           type: "text", default: "6.69", placeholder: "例如：6.69" },
         { key: "others", label: "显示 Codex 和 Fireworks", detail: "也列出这两个工具并联网查询限额；Pi 始终读自己的会话",
           type: "switch", default: false }
+      ] },
+    { id: "missions", name: "任务", icon: "\u25ce", color: "#ff9f0a", default: false,
+      source: "missions/MissionsAddon.qml",
+      // A target with a ring around it: work that outlives the session that started it.
+      iconLayers: [
+        { rect: true, color: "#1c1c1e", x: 0.5, y: 0.5, width: 0.94, height: 0.94, radius: 0.26 },
+        { glyph: "◎", color: "#ff9f0a", x: 0.5, y: 0.5, size: 0.46 },
+        { glyph: "󰄬", color: "#ffffff", opacity: 0.85, x: 0.74, y: 0.72, size: 0.26 }
+      ],
+      description: "pi-subagents 的 durable 记录：状态、等回答、token（只读）",
+      options: [
+        { key: "path", label: "记录目录", detail: "pi-subagents 写 mission 的地方",
+          type: "text", default: "~/.pi/agent/missions", placeholder: "~/.pi/agent/missions" },
+        { key: "done", label: "已收口的", detail: "继续列多久以内的完成/失败项",
+          type: "popup", default: "Last 7 days", choices: [
+            { label: "不显示", value: "Hide" }, { label: "最近7天", value: "Last 7 days" },
+            { label: "最近30天", value: "Last 30 days" }, { label: "一直显示", value: "Always" }] }
       ] },
     { id: "todos", name: "待办", icon: "󰝖", color: "#34c759", default: true,
       source: "todos/TodosAddon.qml",
@@ -179,39 +186,63 @@ Item {
             { label: "关闭", value: "Off" }, { label: "7天后", value: "After 7 days" },
             { label: "30天后", value: "After 30 days" }, { label: "90天后", value: "After 90 days" }] }
       ] },
-    { id: "missions", name: "Mission", icon: "\u25ce", color: "#ff9f0a", default: false,
-      source: "missions/MissionsAddon.qml",
-      // A target with a ring around it: work that outlives the session that started it.
+    { id: "tray", name: "系统托盘", icon: "󰀻", color: "#5e5ce6", default: false, source: "tray/TrayAddon.qml",
       iconLayers: [
-        { rect: true, color: "#1c1c1e", x: 0.5, y: 0.5, width: 0.94, height: 0.94, radius: 0.26 },
-        { glyph: "◎", color: "#ff9f0a", x: 0.5, y: 0.5, size: 0.46 },
-        { glyph: "󰄬", color: "#ffffff", opacity: 0.85, x: 0.74, y: 0.72, size: 0.26 }
+        { rect: true, color: "#ffffff", opacity: 0.95, x: 0.5, y: 0.26, width: 0.8, height: 0.14, radius: 0.5 },
+        { circle: true, color: "#34c759", x: 0.56, y: 0.26, size: 0.07 },
+        { circle: true, color: "#ff9f0a", x: 0.68, y: 0.26, size: 0.07 },
+        { circle: true, color: "#5e5ce6", x: 0.8, y: 0.26, size: 0.07 },
+        { rect: true, color: "#ffffff", opacity: 0.95, x: 0.66, y: 0.61, width: 0.52, height: 0.46, radius: 0.16 },
+        { rect: true, color: "#c7c7cc", x: 0.66, y: 0.47, width: 0.34, height: 0.05, radius: 0.5 },
+        { rect: true, color: "#5e5ce6", x: 0.66, y: 0.61, width: 0.44, height: 0.12, radius: 0.3 },
+        { rect: true, color: "#ffffff", x: 0.66, y: 0.61, width: 0.34, height: 0.05, radius: 0.5 },
+        { rect: true, color: "#c7c7cc", x: 0.66, y: 0.75, width: 0.34, height: 0.05, radius: 0.5 }
       ],
-      description: "pi-subagents 的 durable 记录：状态、等回答、token（只读）",
+      description: "应用托盘图标与菜单" },
+    { id: "plugins", name: "插件", icon: "󰐱", color: "#ff9f0a", default: false, source: "plugins/PluginsAddon.qml",
+      iconLayers: [
+        { rect: true, color: "#ffffff", x: 0.33, y: 0.33, width: 0.3, height: 0.3, radius: 0.28 },
+        { rect: true, color: "#ffffff", x: 0.67, y: 0.33, width: 0.3, height: 0.3, radius: 0.28 },
+        { rect: true, color: "#ffffff", x: 0.33, y: 0.67, width: 0.3, height: 0.3, radius: 0.28 },
+        { rect: true, color: "#ffffff", opacity: 0.4, x: 0.67, y: 0.67, width: 0.3, height: 0.3, radius: 0.28 },
+        { glyph: "󰐕", color: "#ffffff", x: 0.67, y: 0.67, size: 0.28 }
+      ],
+      description: "打开并切换 Omarchy 插件" },
+    { id: "keyboard", name: "键盘布局", icon: "󰌌", color: "#30b0c7", default: false, source: "keyboard/KeyboardAddon.qml",
+      iconLayers: [{ rect: true, color: "#ffffff", x: 0.5, y: 0.55, width: 0.8, height: 0.5, radius: 0.16 }]
+        .concat([0.41, 0.55].reduce(function(keys, y) {
+          return keys.concat([0.23, 0.365, 0.5, 0.635, 0.77].map(function(x) {
+            return { rect: true, color: "#a9bcc2", x: x, y: y, width: 0.1, height: 0.09, radius: 0.25 }
+          }))
+        }, []))
+        .concat([{ rect: true, color: "#a9bcc2", x: 0.5, y: 0.69, width: 0.5, height: 0.09, radius: 0.4 }]),
+      description: "键盘布局切换时在胶囊上显示" },
+    // All Models' robot; its Settings pane takes the picked agent's logo.
+    { id: "agents", name: "Agents", icon: "󰚩", color: "#5e5ce6", default: false, source: "agents/AgentsAddon.qml",
+      description: "代理用量上限、每日 token 与 Claude Code 工作状态",
       options: [
-        { key: "path", label: "记录目录", detail: "pi-subagents 写 mission 的地方",
-          type: "text", default: "~/.pi/agent/missions", placeholder: "~/.pi/agent/missions" },
-        { key: "done", label: "已收口的", detail: "继续列多久以内的完成/失败项",
-          type: "popup", default: "Last 7 days", choices: [
-            { label: "不显示", value: "Hide" }, { label: "最近7天", value: "Last 7 days" },
-            { label: "最近30天", value: "Last 30 days" }, { label: "一直显示", value: "Always" }] }
+        { key: "live", label: "实时活动", detail: "Claude Code's steps on the island while it works", type: "switch", default: true },
+        { key: "agent", label: "代理", detail: "由 Omarchy 的代理采集器读取的用量", type: "popup", default: "claude",
+          choices: [{ label: "Claude", value: "claude" }, { label: "Codex", value: "codex" }, { label: "All Models", value: "all" }] }
       ] },
-    { id: "inputmethod", name: "输入法", icon: "󰍛", color: "#5ac8fa", default: true,
-      source: "inputmethod/InputMethodAddon.qml",
-      // The key the user is actually pressing: a keycap, and the letter on it.
+    { id: "ask", name: "问 AI", icon: "󰚩", color: "#000000", default: true, source: "ask/AskAddon.qml",
+      // Siri's: a glass sphere on black, with a ribbon of light across it,
+      // white in the middle and tinted orange and blue at its edges.
       iconLayers: [
-        { rect: true, color: "#1c1c1e", x: 0.5, y: 0.5, width: 0.94, height: 0.94, radius: 0.26 },
-        { glyph: "󰌌", color: "#5ac8fa", x: 0.34, y: 0.64, size: 0.44 },
-        { glyph: "A", color: "#ffffff", x: 0.68, y: 0.36, size: 0.32 }
+        { circle: true, color: "#e5e5ea", opacity: 0.9, x: 0.5, y: 0.5, size: 0.78 },
+        { circle: true, color: "#7c7c82", x: 0.5, y: 0.5, size: 0.75 },
+        { circle: true, color: "#2c2c2e", opacity: 0.75, x: 0.5, y: 0.47, size: 0.62 },
+        { circle: true, color: "#ffffff", opacity: 0.12, x: 0.42, y: 0.32, size: 0.3 },
+        siriWave(0.2, 0.8, 0.012, "#ff9f0a", 0.45, 0.035),
+        siriWave(0.2, 0.8, -0.012, "#64d2ff", 0.45, 0.035),
+        siriWave(0.16, 0.84, 0, "#ffffff", 0.3, 0.09),
+        siriWave(0.24, 0.76, 0, "#ffffff", 0.55, 0.045),
+        siriWave(0.34, 0.66, 0, "#ffffff", 0.95, 0.03)
       ],
-      description: "fcitx5 的中英文：控制中心一键切换，要的话切换时提示",
+      description: "启动器的问题由 Pi 在 island 内回答",
       options: [
-        { key: "labels", label: "输入法名称", detail: "把 fcitx5 的内部名改成你看得懂的词，逗号分隔",
-          type: "text", default: "", placeholder: "例如：rime=雾凇拼音,keyboard-us=英文" },
-        // 胶囊只能长在岛顶部（layer panel 跟不到光标，也到不了另一块屏），而他按快捷键切的是
-        // 会话：位置对不上就变成误导，所以默认不弹，状态看控制中心那块磁贴。
-        { key: "popup", label: "切换时弹提示", detail: "胶囊只出现在岛顶部，不在你正在打字的会话旁边；关掉后看「输入法」磁贴",
-          type: "switch", default: false }
+        { key: "web", label: "联网搜索", detail: "可联网查证：更慢，只搜索和阅读网页", type: "switch", default: true },
+        { key: "menuSearch", label: "Omarchy 菜单", detail: "在 Omarchy 菜单里也能搜索和提问", type: "switch", default: false }
       ] }
   ]
 
@@ -320,7 +351,7 @@ Item {
       function load() {
         if (!wanted) { source = ""; return }
         var e = modelData
-        slot.setSource(addons.url(Qt.resolvedUrl(e.source)), {
+        slot.setSource(String(Qt.resolvedUrl(e.source)).replace(/^qs:/, "file:"), {
           host: addons.host,
           addon: {
             id: e.id, name: e.name,
@@ -331,25 +362,6 @@ Item {
       }
       onItemChanged: addons.collect()
     }
-  }
-
-  // Quickshell 0.3.2 serves this plugin's tree through its own `qs:` VFS, and a
-  // file *loaded at runtime* with such a URL compiles with its own file name
-  // taken as its directory: every relative import inside it then misses, and
-  // the addon loads as an empty item ("WeatherView is not a type"). Compiling
-  // the same file from a plain `file:` URL resolves them normally, so the URLs
-  // handed to Loader.setSource are normalized here.
-  function url(u) {
-    var s = String(u)
-    return s.indexOf("qs:") === 0 ? "file:" + s.replace(/^qs:\/\/?/, "") : s
-  }
-
-  // A `qs:`/`file:` URL as the path on disk it names, for spawning processes.
-  function path(u) {
-    var s = String(u)
-    var m = s.match(/^[a-zA-Z][a-zA-Z0-9+.\-]*:\/\/?/)
-    if (m) s = s.slice(m[0].length)
-    return decodeURIComponent(s)
   }
 
   // An enabled addon's root by id, or null.
@@ -382,11 +394,16 @@ Item {
   }
 
   // The addon whose ongoing activity holds the resting island, if any: the
-  // first in registry order with `ongoing` set.
+  // first in registry order with `ongoing` set, one asking (`pillAsks`)
+  // before the rest.
   readonly property var ongoing: {
-    for (var i = 0; i < loaded.length; i++)
-      if (loaded[i].ongoing && loaded[i].pill) return loaded[i]
-    return null
+    var first = null
+    for (var i = 0; i < loaded.length; i++) {
+      if (!loaded[i].ongoing || !loaded[i].pill) continue
+      if (loaded[i].pillAsks) return loaded[i]
+      if (!first) first = loaded[i]
+    }
+    return first
   }
 
   // Every enabled addon's views, and its control center tiles keyed

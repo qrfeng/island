@@ -4,23 +4,31 @@ import Quickshell.Widgets
 // Dynamic Island–style "now playing" on the resting pill: the album art in a
 // rounded square on the left and a sound wave on the right, tinted with the
 // art's own color (the theme accent when there's no art). The clock stays in
-// the middle.
-Item {
+// the middle. Clicking either side opens the player.
+IslandPill {
   id: media
-  required property var host
-  readonly property bool shown: host.mediaPill
+  property Item shape: null
+  shown: host.mediaPill && (!shape || !shape.isGlanceExpanded)
+  pillWidth: 240
+  keepsClock: true
+  function clicked(mouse) { host.view = mouse.x < 56 || mouse.x > width - 72 ? "player" : "controls" }
 
-  opacity: shown ? 1 : 0
-  visible: opacity > 0.01
-  Behavior on opacity { MotionAnimation { theme: media.host.theme; pace: "fade"; curve: "fade" } }
+  PillReveal { id: reveal; theme: media.host.theme; shown: media.shown }
 
   ClippingRectangle {
     id: art
+    opacity: reveal.leadingIn
+    PillPart { target: art; progress: reveal.leadingIn }
     anchors.left: parent.left
     anchors.leftMargin: 8
     anchors.verticalCenter: parent.verticalCenter
     width: 30; height: 30; radius: 8
-    color: media.host.theme.withAlpha(media.host.theme.accent, 0.3)
+    color: "transparent"
+    ArtFallback {
+      anchors.fill: parent
+      host: media.host
+      visible: artImage.status !== Image.Ready
+    }
     Image {
       id: artImage
       anchors.fill: parent
@@ -34,17 +42,11 @@ Item {
       cache: false
       visible: status === Image.Ready
     }
-    Text {
-      anchors.centerIn: parent
-      visible: artImage.status !== Image.Ready
-      text: "󰝚"
-      color: media.host.theme.accentText
-      font.family: media.host.theme.fontFamily
-      font.pixelSize: media.host.theme.px(14)
-    }
   }
 
   SoundWave {
+    opacity: reveal.trailingIn
+    PillPart { progress: reveal.trailingIn }
     anchors.right: parent.right
     anchors.rightMargin: 16
     anchors.verticalCenter: parent.verticalCenter

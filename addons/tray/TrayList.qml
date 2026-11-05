@@ -24,7 +24,16 @@ ListPicker {
       goBack(); event.accepted = true
     }
   }
-  onActiveChanged: if (!active) closeMenu()
+  onActiveChanged: {
+    if (!active) { closeMenu(); return }
+    // Opened for one app's menu (a right click on it in the hover capsules).
+    var item = host.trayMenuFor
+    host.trayMenuFor = null
+    if (item && item.hasMenu && item.menu) {
+      menuItem = item
+      push(item.menu, appTitle(item))
+    }
+  }
 
   function matches(text) {
     var q = query.trim().toLowerCase()
@@ -140,7 +149,8 @@ ListPicker {
         elide: Text.ElideRight
         color: tray.host.theme.text
         font.family: tray.host.theme.textFontFamily
-        font.pixelSize: tray.host.theme.px(14)
+        font.letterSpacing: tray.host.theme.tracking(tray.host.theme.textFontFamily, tray.host.theme.px(13))
+        font.pixelSize: tray.host.theme.px(13)
         font.weight: Font.Medium
       }
       Text {

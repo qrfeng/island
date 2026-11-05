@@ -17,6 +17,8 @@ Item {
   visible: opacity > 0.01
   Behavior on opacity { MotionAnimation { theme: pill.host.theme; pace: "fade"; curve: "fade" } }
 
+  PillReveal { id: reveal; theme: pill.host.theme; shown: pill.shown }
+
   // Leading: the keyboard, settling gently into place.
   Text {
     id: leading
@@ -27,12 +29,14 @@ Item {
     color: pill.host.theme.accent
     font.family: pill.host.theme.fontFamily
     font.pixelSize: pill.host.theme.px(20)
-    scale: pill.shown ? 1 : 0.86
-    Behavior on scale { MotionAnimation { theme: pill.host.theme; pace: "expressive" } }
+    opacity: reveal.leadingIn
+    PillPart { progress: reveal.leadingIn }
   }
 
   // Middle: the layout's name.
   Text {
+    opacity: reveal.middleIn
+    PillPart { progress: reveal.middleIn; scaleFrom: 0.94 }
     anchors.left: leading.right
     anchors.leftMargin: 10
     anchors.right: trailing.left
@@ -52,6 +56,8 @@ Item {
   // so the next switch slides it from the last one.
   Item {
     id: trailing
+    opacity: reveal.trailingIn
+    PillPart { progress: reveal.trailingIn }
     anchors.right: parent.right
     anchors.rightMargin: 12
     anchors.verticalCenter: parent.verticalCenter
@@ -82,6 +88,7 @@ Item {
           color: index === pill.layout.index ? "#000000" : Qt.rgba(1, 1, 1, 0.45)
           Behavior on color { MotionColorAnimation { theme: pill.host.theme } }
           font.family: pill.host.theme.textFontFamily
+          font.letterSpacing: pill.host.theme.tracking(pill.host.theme.textFontFamily, pill.host.theme.px(11))
           font.pixelSize: pill.host.theme.px(11)
           font.weight: Font.Bold
         }

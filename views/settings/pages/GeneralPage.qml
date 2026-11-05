@@ -2,10 +2,11 @@ import QtQuick
 import QtQuick.Layouts
 import "../controls"
 
-// Settings → General: the pill, appearance and motion.
+// Settings → General: the pill, when it hides, appearance and motion.
 ColumnLayout {
   id: page
   required property var view
+  readonly property var system: view.host.theme.system
   visible: view.currentPage === "General"
   Layout.fillWidth: true
   spacing: 20
@@ -15,22 +16,360 @@ ColumnLayout {
     title: "胶囊"
     SettingsRow {
       view: page.view
-      label: "24小时制"
-      SettingsSwitch {
+      icon: "󰅐"
+      iconTint: page.system.orange
+      label: "时间格式"
+      detail: "岛空闲时显示"
+      SettingsSegmented {
         view: page.view
-        checked: page.view.settings.clock24h
-        onToggled: function(on) { page.view.settings.clock24h = on }
+        options: [{ label: "24-hour", value: true }, { label: "12-hour", value: false }]
+        value: page.view.settings.clock24h
+        onPicked: function(v) { page.view.settings.clock24h = v }
       }
     }
     SettingsRow {
       view: page.view
+      icon: "󰖙"
+      iconTint: page.system.yellow
+      label: "显示上午/下午"
+      detail: "显示在时间后，如 4:22 PM"
+      visible: !page.view.settings.clock24h
+      SettingsSwitch {
+        view: page.view
+        checked: page.view.settings.clockAmPm
+        onToggled: function(on) { page.view.settings.clockAmPm = on }
+      }
+    }
+    SettingsRow {
+      view: page.view
+      icon: "󰃰"
+      iconTint: "#30b0c7"
+      label: "时钟样式"
+      detail: "只显示时间，或附带星期/日期"
+      // The button names the style; the menu adds how each one looks now.
+      SettingsPopUp {
+        readonly property var names: ({
+          time: "Time only",
+          stackedDay: "Stacked: Time & Day",
+          stackedDate: "Stacked: Time & Date",
+          stackedFull: "Stacked: Time & Full Date",
+          day: "Day and time",
+          date: "Date and time",
+          short: "Day, date and time",
+          weekday: "Full weekday and time",
+          full: "Full date & year",
+          numeric: "Numeric date"
+        })
+        view: page.view
+        options: page.view.host.clockFormats.map(function(format) {
+          var name = names[format] || format
+          var preview = page.view.host.isStackedClock(format)
+            ? page.view.host.formatClockTime(page.view.host.clockDate) + " / " + page.view.host.formatClockSub(page.view.host.clockDate, format)
+            : page.view.host.formatClock(page.view.host.clockDate, format)
+          return { label: name + " · " + preview, short: name, value: format }
+        })
+        value: page.view.settings.clockFormat
+        onPicked: function(v) { page.view.settings.clockFormat = v }
+      }
+    }
+    SettingsRow {
+      view: page.view
+      icon: "󰌢"
+      iconTint: page.system.indigo
       label: "刘海样式"
       detail: "贴住顶部边缘，形似 MacBook 刘海"
-      last: true
       SettingsSwitch {
         view: page.view
         checked: page.view.settings.notch
         onToggled: function(on) { page.view.settings.notch = on }
+      }
+    }
+    SettingsRow {
+      view: page.view
+      icon: "󰁌"
+      iconTint: page.system.blue
+      label: "悬停样式"
+      detail: "鼠标悬停在空闲岛上时的行为"
+      last: true
+      SettingsPopUp {
+        view: page.view
+        options: [
+          { label: "󰁌  Expand island (Glance)", short: "Expand", value: "expand" },
+          { label: "󰂚  Flanking capsules", short: "Capsules", value: "capsules" },
+          { label: "󰅖  Disabled", short: "Disabled", value: "none" }
+        ]
+        value: page.view.settings.hoverStyle || (page.view.settings.hoverCapsules ? "capsules" : page.view.settings.hoverExpand ? "expand" : "none")
+        onPicked: function(v) {
+          page.view.settings.hoverStyle = v
+          page.view.settings.hoverExpand = (v === "expand")
+          page.view.settings.hoverCapsules = (v === "capsules")
+        }
+      }
+    }
+  }
+
+  SettingsGroup {
+    id: glanceGroup
+    view: page.view
+    title: "悬速览"
+    visible: (page.view.settings.hoverStyle || (page.view.settings.hoverCapsules ? "capsules" : page.view.settings.hoverExpand ? "expand" : "none")) === "expand"
+
+    function iconFor(kind) {
+      switch (kind) {
+      case "workspace": return "󱂬"
+      case "battery": return "󰁹"
+      case "network": return "󰤨"
+      case "weather": return "󰖐"
+      case "media": return "󰝚"
+      case "volume": return "󰕾"
+      case "none": return "󰅖"
+      default: return "󰜔"
+      }
+    }
+
+    function tintFor(kind) {
+      switch (kind) {
+      case "workspace": return page.system.blue
+      case "battery": return page.system.green
+      case "network": return page.system.cyan
+      case "weather": return page.system.yellow
+      case "media": return page.system.purple
+      case "volume": return page.system.orange
+      case "none": return page.system.gray
+      default: return page.system.blue
+      }
+    }
+
+    readonly property var moduleChoices: [
+      { label: "󱂬  Workspace", short: "Workspace", value: "workspace" },
+      { label: "󰁹  Battery", short: "Battery", value: "battery" },
+      { label: "󰤨  Network", short: "Network", value: "network" },
+      { label: "󰖐  天气", short: "天气", value: "weather" },
+      { label: "󰝚  Now Playing", short: "Now Playing", value: "media" },
+      { label: "󰕾  Volume", short: "Volume", value: "volume" },
+      { label: "󰅖  None", short: "None", value: "none" }
+    ]
+
+    SettingsRow {
+      view: page.view
+      icon: glanceGroup.iconFor(page.view.settings.glanceLeft1 || "workspace")
+      iconTint: glanceGroup.tintFor(page.view.settings.glanceLeft1 || "workspace")
+      label: "左侧位 1"
+      detail: "左侧第一项"
+      SettingsPopUp {
+        view: page.view
+        options: glanceGroup.moduleChoices
+        value: page.view.settings.glanceLeft1 || "workspace"
+        onPicked: function(v) { page.view.settings.glanceLeft1 = v }
+      }
+    }
+    SettingsRow {
+      view: page.view
+      icon: glanceGroup.iconFor(page.view.settings.glanceLeft2 || "battery")
+      iconTint: glanceGroup.tintFor(page.view.settings.glanceLeft2 || "battery")
+      label: "左侧位 2"
+      detail: "左侧第二项"
+      SettingsPopUp {
+        view: page.view
+        options: glanceGroup.moduleChoices
+        value: page.view.settings.glanceLeft2 || "battery"
+        onPicked: function(v) { page.view.settings.glanceLeft2 = v }
+      }
+    }
+    SettingsRow {
+      view: page.view
+      icon: glanceGroup.iconFor(page.view.settings.glanceRight1 || "weather")
+      iconTint: glanceGroup.tintFor(page.view.settings.glanceRight1 || "weather")
+      label: "右侧位 1"
+      detail: "右侧第一项"
+      SettingsPopUp {
+        view: page.view
+        options: glanceGroup.moduleChoices
+        value: page.view.settings.glanceRight1 || "weather"
+        onPicked: function(v) { page.view.settings.glanceRight1 = v }
+      }
+    }
+    SettingsRow {
+      view: page.view
+      icon: glanceGroup.iconFor(page.view.settings.glanceRight2 || "volume")
+      iconTint: glanceGroup.tintFor(page.view.settings.glanceRight2 || "volume")
+      label: "右侧位 2"
+      detail: "右侧第二项"
+      SettingsPopUp {
+        view: page.view
+        options: glanceGroup.moduleChoices
+        value: page.view.settings.glanceRight2 || "volume"
+        onPicked: function(v) { page.view.settings.glanceRight2 = v }
+      }
+    }
+    SettingsRow {
+      view: page.view
+      icon: "󰝚"
+      iconTint: page.system.purple
+      label: "悬浮音乐胶囊"
+      detail: "播放音乐时在岛下方显示悬浮播放胶囊"
+      last: page.view.settings.glanceMediaSatellite === false
+      SettingsSwitch {
+        view: page.view
+        checked: page.view.settings.glanceMediaSatellite !== false
+        onToggled: function(on) { page.view.settings.glanceMediaSatellite = on }
+      }
+    }
+    SettingsRow {
+      view: page.view
+      visible: page.view.settings.glanceMediaSatellite !== false
+      icon: "󰃚"
+      iconTint: page.system.purple
+      label: "音乐胶囊描边"
+      detail: "给悬浮音乐胶囊描一圈细边框"
+      last: true
+      SettingsSwitch {
+        view: page.view
+        checked: page.view.settings.glanceMediaSatelliteBorder !== false
+        onToggled: function(on) { page.view.settings.glanceMediaSatelliteBorder = on }
+      }
+    }
+  }
+
+  SettingsGroup {
+    view: page.view
+    title: "悬停胶囊"
+    visible: (page.view.settings.hoverStyle || (page.view.settings.hoverCapsules ? "capsules" : page.view.settings.hoverExpand ? "expand" : "none")) === "capsules"
+    SettingsRow {
+      view: page.view
+      icon: "󰀻"
+      iconTint: page.system.purple
+      label: "托盘应用"
+      detail: "托盘图标与 Omarchy 更新"
+      SettingsSwitch {
+        view: page.view
+        checked: page.view.settings.capsuleTray !== false
+        onToggled: function(on) { page.view.settings.capsuleTray = on }
+      }
+    }
+    SettingsRow {
+      view: page.view
+      icon: "󰂚"
+      iconTint: page.system.orange
+      label: "Notifications"
+      detail: "显示历史条数"
+      SettingsSwitch {
+        view: page.view
+        checked: page.view.settings.capsuleNotifications !== false
+        onToggled: function(on) { page.view.settings.capsuleNotifications = on }
+      }
+    }
+    SettingsRow {
+      view: page.view
+      icon: "󰒓"
+      iconTint: page.system.gray
+      label: "系统"
+      detail: "蓝牙、网络、音量和电池"
+      SettingsSwitch {
+        view: page.view
+        checked: page.view.settings.capsuleSystem !== false
+        onToggled: function(on) { page.view.settings.capsuleSystem = on }
+      }
+    }
+    SettingsRow {
+      view: page.view
+      icon: "󱂬"
+      iconTint: page.system.blue
+      label: "工作区"
+      detail: "可切换工作区的方块"
+      SettingsSwitch {
+        view: page.view
+        checked: !!page.view.settings.capsuleWorkspaces
+        onToggled: function(on) { page.view.settings.capsuleWorkspaces = on }
+      }
+    }
+    SettingsRow {
+      view: page.view
+      last: !page.view.host.addons.isEnabled("calendar") && !page.view.host.addons.isEnabled("weather")
+      icon: "󰝚"
+      iconTint: page.system.cyan
+      label: "正在播放"
+      detail: "曲目，可播放/暂停"
+      SettingsSwitch {
+        view: page.view
+        checked: !!page.view.settings.capsuleMedia
+        onToggled: function(on) { page.view.settings.capsuleMedia = on }
+      }
+    }
+    SettingsRow {
+      view: page.view
+      visible: page.view.host.addons.isEnabled("calendar")
+      last: !page.view.host.addons.isEnabled("weather")
+      icon: "󰃭"
+      iconTint: page.system.red
+      label: "下一个日程"
+      detail: "一小时内有日程开始时"
+      SettingsSwitch {
+        view: page.view
+        checked: !!page.view.settings.capsuleEvent
+        onToggled: function(on) { page.view.settings.capsuleEvent = on }
+      }
+    }
+    SettingsRow {
+      view: page.view
+      visible: page.view.host.addons.isEnabled("weather")
+      last: true
+      icon: "󰖐"
+      iconTint: page.system.yellow
+      label: "天气"
+      detail: "当前天气与温度"
+      SettingsSwitch {
+        view: page.view
+        checked: !!page.view.settings.capsuleWeather
+        onToggled: function(on) { page.view.settings.capsuleWeather = on }
+      }
+    }
+  }
+
+  SettingsGroup {
+    view: page.view
+    title: "自动隐藏"
+    SettingsRow {
+      view: page.view
+      icon: "󰊓"
+      iconTint: page.system.blue
+      label: "有窗口全屏时"
+      detail: "全屏应用和视频时滑走"
+      SettingsSwitch {
+        view: page.view
+        checked: page.view.settings.autoHideFullscreen
+        onToggled: function(on) { page.view.settings.autoHideFullscreen = on }
+      }
+    }
+    SettingsRow {
+      view: page.view
+      icon: "󱇙"
+      iconTint: page.system.green
+      label: "窗口铺满时"
+      detail: "窗口铺满工作区时隐藏岛"
+      last: true
+      SettingsSwitch {
+        view: page.view
+        checked: page.view.settings.autoHideTiling
+        onToggled: function(on) { page.view.settings.autoHideTiling = on }
+      }
+    }
+  }
+
+  SettingsGroup {
+    view: page.view
+    title: "Omarchy 菜单"
+    SettingsRow {
+      view: page.view
+      icon: "󰀻"
+      iconTint: page.system.blue
+      label: "搜索应用"
+      detail: "在菜单里搜索时列出匹配的应用"
+      last: true
+      SettingsSwitch {
+        view: page.view
+        checked: page.view.settings.menuApps
+        onToggled: function(on) { page.view.settings.menuApps = on }
       }
     }
   }
@@ -40,9 +379,10 @@ ColumnLayout {
     title: "外观"
     SettingsRow {
       view: page.view
+      icon: "󰢷"
+      iconTint: "#5ac8fa"
       label: "玻璃外壳"
-      detail: Math.round(page.view.settings.glassOpacity * 100) + "% 不透明 · 越低越透出模糊桌面"
-      last: true
+      detail: Math.round(page.view.settings.glassOpacity * 100) + "% opaque · lower shows the blurred desktop more"
     }
     Item {
       Layout.fillWidth: true
@@ -54,13 +394,15 @@ ColumnLayout {
         anchors.fill: parent
         view: page.view
         value: page.view.settings.glassOpacity
-        onMoved: function (v) { page.view.settings.glassOpacity = v }
+        onMoved: function(v) { page.view.settings.glassOpacity = v }
       }
     }
     SettingsRow {
       view: page.view
-      label: "彩色活动"
-      detail: "活动使用自定义颜色"
+      icon: "󰸌"
+      iconTint: "#ff375f"
+      label: "彩色实时活动"
+      detail: "每个活动使用自己的强调色"
       SettingsSwitch {
         view: page.view
         checked: page.view.settings.colorfulLiveActivities
@@ -69,8 +411,10 @@ ColumnLayout {
     }
     SettingsRow {
       view: page.view
+      icon: "󱂫"
+      iconTint: "#2f6fed"
       label: "彩色侧栏图标"
-      detail: "侧栏使用 macOS 风格配色"
+      detail: "设置各处使用 macOS 风格彩色图标"
       last: true
       SettingsSwitch {
         view: page.view
@@ -85,6 +429,8 @@ ColumnLayout {
     title: "文字"
     SettingsRow {
       view: page.view
+      icon: "󰛖"
+      iconTint: page.system.purple
       label: "字体"
       detail: "内置、Omarchy 菜单字体或自选"
       SettingsPopUp {
@@ -100,29 +446,28 @@ ColumnLayout {
     }
     SettingsRow {
       view: page.view
-      label: "字号"
-      last: page.view.settings.textFontMode !== "custom"
-      SettingsPopUp {
+      icon: "󰬈"
+      iconTint: page.system.purple
+      label: "自定义字体"
+      detail: "搜索已安装字体"
+      visible: page.view.settings.textFontMode === "custom"
+      SettingsFontPicker {
         view: page.view
-        options: [
-          { label: "小", value: 0.9 },
-          { label: "默认", value: 1 },
-          { label: "大", value: 1.15 },
-          { label: "特大", value: 1.3 }
-        ]
-        value: page.view.settings.textScale
-        onPicked: function(v) { page.view.settings.textScale = v }
+        value: page.view.settings.customFont
       }
     }
     SettingsRow {
       view: page.view
-      label: "自定义字体"
-      detail: "搜索已安装的字体"
-      visible: page.view.settings.textFontMode === "custom"
+      icon: "󰊄"
+      iconTint: page.system.gray
+      label: "文字大小"
+      detail: "缩放胶囊与展开视图里的文字"
       last: true
-      SettingsFontPicker {
+      SettingsSegmented {
         view: page.view
-        value: page.view.settings.customFont
+        options: [{ label: "S", value: 0.9 }, { label: "M", value: 1 }, { label: "L", value: 1.15 }, { label: "XL", value: 1.3 }]
+        value: page.view.settings.textScale
+        onPicked: function(v) { page.view.settings.textScale = v }
       }
     }
   }
@@ -132,41 +477,16 @@ ColumnLayout {
     title: "动效"
     SettingsRow {
       view: page.view
+      icon: "󰓅"
+      iconTint: page.system.green
       label: "动画速度"
-      detail: "关闭后界面立即开合"
-      SettingsPopUp {
+      detail: "岛形变与回位速度"
+      last: true
+      SettingsSegmented {
         view: page.view
-        options: [{ label: "关闭", value: 0 }, { label: "快", value: 1 }, { label: "标准", value: 1.5 }, { label: "舒缓", value: 2 }]
+        options: [{ label: "较快", value: 1 }, { label: "标准", value: 1.5 }, { label: "舒缓", value: 2 }]
         value: page.view.settings.motionScale
         onPicked: function(v) { page.view.settings.motionScale = v }
-      }
-    }
-    SettingsRow {
-      view: page.view
-      label: "悬停抬起"
-      detail: "指针经过时胶囊轻微浮起"
-      last: true
-      SettingsSwitch {
-        view: page.view
-        checked: page.view.settings.hoverLift
-        onToggled: function(on) { page.view.settings.hoverLift = on }
-      }
-    }
-  }
-
-  SettingsGroup {
-    view: page.view
-    title: "更新"
-    footer: "shell 启动6小时后，island 会检查 GitHub 并提示一键更新。本地有改动时请保持关闭：这种更新本来也会被拒绝；想手动合并上游时，随时可以用 `omarchy plugin update guilhermerisu.island`"
-    SettingsRow {
-      view: page.view
-      label: "检查更新"
-      detail: "在 GitHub 查找新版本并提示安装"
-      last: true
-      SettingsSwitch {
-        view: page.view
-        checked: page.view.settings.autoUpdate
-        onToggled: function(on) { page.view.settings.autoUpdate = on }
       }
     }
   }

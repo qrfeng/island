@@ -510,7 +510,8 @@ ListPicker {
             ? keybinds.host.theme.muted
             : keybinds.host.theme.text
           font.family: keybinds.host.theme.textFontFamily
-          font.pixelSize: keybinds.host.theme.px(16)
+          font.letterSpacing: keybinds.host.theme.tracking(keybinds.host.theme.textFontFamily, keybinds.host.theme.px(15))
+          font.pixelSize: keybinds.host.theme.px(15)
           font.weight: Font.Medium
           font.strikeout: bindRow.unbound
         }
@@ -585,16 +586,17 @@ ListPicker {
             width: Math.max(26, capLabel.implicitWidth + 14)
             height: 24
             radius: 6
-            color: keybinds.host.theme.withAlpha(keybinds.host.theme.text, 0.08)
+            color: keybinds.host.theme.fill("subtle")
             border.width: 1
-            border.color: keybinds.host.theme.withAlpha(keybinds.host.theme.text, 0.1)
+            border.color: keybinds.host.theme.fill("raised")
             Text {
               id: capLabel
               anchors.centerIn: parent
               text: String(cap.modelData)
               textFormat: Text.PlainText
-              color: keybinds.host.theme.muted
+              color: keybinds.host.theme.text
               font.family: keybinds.host.theme.textFontFamily
+              font.letterSpacing: keybinds.host.theme.tracking(keybinds.host.theme.textFontFamily, keybinds.host.theme.px(11))
               font.pixelSize: keybinds.host.theme.px(11)
               font.weight: Font.DemiBold
             }

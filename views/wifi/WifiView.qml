@@ -20,12 +20,12 @@ ColumnLayout {
   readonly property color accent: host.theme.accent
   readonly property color accentInk: host.theme.accentText
   readonly property color text: host.theme.text
-  readonly property color textMuted: Qt.tint(host.theme.background, host.theme.withAlpha(text, 0.6))
-  readonly property color tile: Qt.tint(host.theme.background, host.theme.withAlpha(text, 0.11))
-  readonly property color card: Qt.tint(host.theme.background, host.theme.withAlpha(text, 0.075))
-  readonly property color edge: host.theme.withAlpha(text, 0.05)
-  readonly property color well: Qt.tint(host.theme.background, host.theme.withAlpha(text, 0.16))
-  readonly property color wellHover: Qt.tint(host.theme.background, host.theme.withAlpha(text, 0.22))
+  readonly property color textMuted: host.theme.secondary
+  readonly property color tile: host.theme.tile
+  readonly property color card: host.theme.card
+  readonly property color edge: host.theme.fill("quiet")
+  readonly property color well: host.theme.well
+  readonly property color wellHover: host.theme.wellHover
   readonly property string iconFont: host.theme.fontFamily
 
   readonly property var device: {
@@ -48,7 +48,7 @@ ColumnLayout {
   property string failedReason: ""
   // Name of the network whose password field is open.
   property string passwordFor: ""
-  // Kept here, not in the field: delegates are rebuilt whenever rows change.
+  // Kept here, not in the field: a row's delegate goes when it leaves the list.
   property string passwordText: ""
 
   // Rows hold plain values only, as in the Bluetooth view: networks come and
@@ -74,17 +74,10 @@ ColumnLayout {
         pending: pending
       })
     }
-    var titles = { connected: "已连接", known: "已保存", nearby: "可用" }
-    var list = []
-    for (var key in titles) {
-      var group = groups[key].sort(key === "nearby"
-        ? function(a, b) { return b.strength - a.strength }
-        : function(a, b) { return a.name.localeCompare(b.name) })
-      if (!group.length) continue
-      list.push({ header: titles[key] })
-      list = list.concat(group)
-    }
-    return list
+    var byName = function(a, b) { return a.name.localeCompare(b.name) }
+    return groups.connected.sort(byName)
+      .concat(groups.known.sort(byName))
+      .concat(groups.nearby.sort(function(a, b) { return b.strength - a.strength }))
   }
 
   // What the list shows: Known Networks (connected first, then saved) and
@@ -141,11 +134,8 @@ ColumnLayout {
     for (var i = 0; i < nets.length; i++) if (nets[i] && nets[i].name === name) return nets[i]
     return null
   }
-  Process { id: settingsLauncher; command: ["omarchy-launch-tui", "nmtui"] }
-  function openSettings() {
-    host.view = "rest"
-    settingsLauncher.running = true
-  }
+  // Settings → Network.
+  function openSettings() { host.openSettings("Network") }
   function activate(row) {
     if (row.pending) return
     var n = networkFor(row.address)
@@ -217,9 +207,11 @@ ColumnLayout {
     Layout.rightMargin: 6
     spacing: 8
     Rectangle {
+      scale: backMouse.pressed ? 0.92 : 1
+      Behavior on scale { MotionAnimation { theme: wf.host.theme; pace: backMouse.pressed ? "press" : "standard" } }
       Layout.preferredWidth: 32
       Layout.preferredHeight: 32
-      radius: 16
+      radius: height / 2
       color: backMouse.containsMouse ? wf.well : wf.card
       Tooltip { theme: wf.host.theme; text: "控制中心" }
       Text { anchors.centerIn: parent; text: "󰅁"; color: wf.text; font.family: wf.iconFont; font.pixelSize: wf.host.theme.px(17) }
@@ -229,6 +221,7 @@ ColumnLayout {
       text: "Wi-Fi"
       color: wf.text
       font.family: wf.host.theme.textFontFamily
+      font.letterSpacing: wf.host.theme.tracking(wf.host.theme.textFontFamily, wf.host.theme.px(17))
       font.pixelSize: wf.host.theme.px(17)
       font.weight: Font.DemiBold
     }
@@ -238,7 +231,7 @@ ColumnLayout {
   Rectangle {
     Layout.fillWidth: true
     Layout.preferredHeight: body.implicitHeight + 12
-    radius: 16
+    radius: wf.host.theme.radii.card
     color: wf.card
     border.width: 1
     border.color: wf.edge
@@ -251,31 +244,72 @@ ColumnLayout {
       anchors.margins: 6
       spacing: 0
 
-      Text {
+      EmptyState {
         visible: !wf.displayRows.length
         Layout.fillWidth: true
-        Layout.preferredHeight: 70
-        horizontalAlignment: Text.AlignHCenter
-        verticalAlignment: Text.AlignVCenter
+        host: wf.host
+        glyph: !wf.device || !wf.powered ? "󰖪" : "󰤨"
         text: !wf.device ? "无 Wi-Fi 适配器" : !wf.powered ? "Wi-Fi 已关闭" : "正在搜索网络…"
-        color: wf.textMuted
-        font.family: wf.host.theme.textFontFamily
-        font.pixelSize: wf.host.theme.px(14)
       }
 
       ListView {
         id: list
+        OverlayScrollbar { flickable: list; parent: list; theme: wf.host.theme }
         visible: wf.displayRows.length > 0
         Layout.fillWidth: true
-        Layout.preferredHeight: Math.min(contentHeight, 460)
+        // Grows and shrinks with the rows as they fade in and out, instead
+        // of jumping to the new content height. Off until the list has been
+        // showing for a moment, so opening the view or its first rows don't
+        // grow it from nothing.
+        property bool heightSettled: false
+        readonly property bool settleWanted: wf.active && wf.displayRows.length > 0
+        onSettleWantedChanged: {
+          heightSettled = false
+          if (settleWanted) heightSettleTimer.restart()
+        }
+        Timer {
+          id: heightSettleTimer
+          interval: wf.host.theme.motionDuration("morph")
+          onTriggered: list.heightSettled = list.settleWanted
+        }
+        property real frameHeight: Math.min(contentHeight, 460)
+        Behavior on frameHeight { enabled: list.heightSettled; MotionAnimation { theme: wf.host.theme; pace: "standard" } }
+        Layout.preferredHeight: frameHeight
         clip: true
         interactive: contentHeight > height
         boundsBehavior: Flickable.StopAtBounds
-        model: wf.displayRows
+        model: rowModel.model
+        // Kept by key, so a scan or opening Other Networks fades rows in
+        // and out and slides the rest, instead of rebuilding the list; the
+        // first fill just appears.
+        KeyedListModel {
+          id: rowModel
+          values: wf.displayRows
+          keyOf: function(r) { return r.header !== undefined ? "header:" + r.header : r.address }
+        }
+        add: Transition {
+          enabled: rowModel.primed && wf.active
+          MotionAnimation { theme: wf.host.theme; property: "opacity"; from: 0; to: 1; pace: "fade"; curve: "fade" }
+        }
+        remove: Transition {
+          enabled: wf.active
+          MotionAnimation { theme: wf.host.theme; property: "opacity"; to: 0; pace: "exit"; curve: "exit" }
+        }
+        move: Transition {
+          enabled: wf.active
+          MotionAnimation { theme: wf.host.theme; property: "y"; pace: "standard" }
+        }
+        // Also settles opacity, in case a row was still fading in.
+        displaced: Transition {
+          enabled: wf.active
+          MotionAnimation { theme: wf.host.theme; property: "y"; pace: "standard" }
+          MotionAnimation { theme: wf.host.theme; property: "opacity"; to: 1; pace: "fade"; curve: "fade" }
+        }
         delegate: Item {
           id: row
-          required property var modelData
+          required property var entry
           required property int index
+          readonly property var modelData: entry
           readonly property bool isHeader: modelData.header !== undefined
           readonly property bool isSelected: wf.usingKeys && (isHeader ? (!!modelData.toggle && wf.cursor === "other") : modelData.address === wf.cursor)
           readonly property bool askingPassword: !isHeader && modelData.address === wf.passwordFor
@@ -287,11 +321,13 @@ ColumnLayout {
           Rectangle {
             visible: row.isHeader
             anchors.fill: parent
-            anchors.topMargin: row.index > 0 ? 4 : 0
+            // index is -1 while a removed header fades out; it keeps its gap.
+            anchors.topMargin: row.index !== 0 ? 4 : 0
             radius: 8
             color: row.modelData.toggle && (headerMouse.containsMouse || row.isSelected) ? wf.tile : "transparent"
+            Behavior on color { MotionColorAnimation { theme: wf.host.theme } }
             Rectangle {
-              visible: row.index > 0
+              visible: row.index !== 0
               anchors.left: parent.left
               anchors.right: parent.right
               anchors.leftMargin: 10
@@ -299,7 +335,7 @@ ColumnLayout {
               anchors.bottom: parent.top
               anchors.bottomMargin: 2
               height: 1
-              color: wf.host.theme.withAlpha(wf.text, 0.09)
+              color: wf.host.theme.fill("subtle")
             }
             Text {
               anchors.left: parent.left
@@ -308,7 +344,8 @@ ColumnLayout {
               text: row.modelData.header || ""
               color: wf.textMuted
               font.family: wf.host.theme.textFontFamily
-              font.pixelSize: wf.host.theme.px(14)
+              font.letterSpacing: wf.host.theme.tracking(wf.host.theme.textFontFamily, wf.host.theme.px(13))
+              font.pixelSize: wf.host.theme.px(13)
               font.weight: Font.DemiBold
             }
             Row {
@@ -357,7 +394,8 @@ ColumnLayout {
             visible: !row.isHeader
             anchors.fill: parent
             radius: 8
-            color: rowMouse.containsMouse || forgetMouse.containsMouse || row.isSelected || row.askingPassword ? wf.tile : "transparent"
+            color: rowMouse.pressed ? wf.well : rowMouse.containsMouse || forgetMouse.containsMouse || row.isSelected || row.askingPassword ? wf.tile : "transparent"
+            Behavior on color { MotionColorAnimation { theme: wf.host.theme } }
 
             Rectangle {
               id: badge
@@ -389,6 +427,7 @@ ColumnLayout {
                 elide: Text.ElideRight
                 color: wf.text
                 font.family: wf.host.theme.textFontFamily
+                font.letterSpacing: wf.host.theme.tracking(wf.host.theme.textFontFamily, wf.host.theme.px(15))
                 font.pixelSize: wf.host.theme.px(15)
               }
               Text {
@@ -401,6 +440,7 @@ ColumnLayout {
                 text: status
                 color: wf.textMuted
                 font.family: wf.host.theme.textFontFamily
+                font.letterSpacing: wf.host.theme.tracking(wf.host.theme.textFontFamily, wf.host.theme.px(12))
                 font.pixelSize: wf.host.theme.px(12)
               }
             }
@@ -422,10 +462,10 @@ ColumnLayout {
               anchors.rightMargin: 8
               anchors.verticalCenter: parent.verticalCenter
               height: 32
-              radius: 7
+              radius: wf.host.theme.radii.medium
               color: wf.well
               border.width: 2
-              border.color: wf.host.theme.withAlpha(wf.accent, 0.55)
+              border.color: wf.host.theme.accentFill("ring")
               TextInput {
                 id: password
                 anchors.left: parent.left
@@ -435,9 +475,10 @@ ColumnLayout {
                 anchors.verticalCenter: parent.verticalCenter
                 echoMode: TextInput.Password
                 color: wf.text
-                selectionColor: wf.host.theme.withAlpha(wf.accent, 0.4)
+                selectionColor: wf.host.theme.accentFill("ring")
                 selectedTextColor: wf.text
                 font.family: wf.host.theme.textFontFamily
+                font.letterSpacing: wf.host.theme.tracking(wf.host.theme.textFontFamily, wf.host.theme.px(15))
                 font.pixelSize: wf.host.theme.px(15)
                 clip: true
                 function sync() { if (row.askingPassword) { text = wf.passwordText; forceActiveFocus() } }
@@ -455,7 +496,7 @@ ColumnLayout {
                   anchors.fill: parent
                   verticalAlignment: Text.AlignVCenter
                   visible: password.text === ""
-                  text: "输入 " + (row.modelData.name || "") + " 的密码"
+                  text: "密码：" + (row.modelData.name || "")
                   color: wf.textMuted
                   font: password.font
                 }
@@ -470,8 +511,16 @@ ColumnLayout {
               anchors.verticalCenter: parent.verticalCenter
               spacing: 6
               Rectangle {
-                visible: row.modelData.section !== "nearby" && !row.modelData.pending
+                id: forgetButton
+                scale: forgetMouse.pressed ? 0.9 : 1
+                Behavior on scale { MotionAnimation { theme: wf.host.theme; pace: forgetMouse.pressed ? "press" : "standard" } }
+                // Fades in on hover and out quicker, and takes no clicks
+                // while it fades out.
+                readonly property bool shown: row.modelData.section !== "nearby" && !row.modelData.pending
                   && (rowMouse.containsMouse || forgetMouse.containsMouse || row.isSelected)
+                opacity: shown ? 1 : 0
+                visible: opacity > 0.01
+                Behavior on opacity { MotionAnimation { theme: wf.host.theme; pace: forgetButton.shown ? "fade" : "exit"; curve: forgetButton.shown ? "fade" : "exit" } }
                 anchors.verticalCenter: parent.verticalCenter
                 width: 26; height: 26; radius: 13
                 color: forgetMouse.containsMouse ? wf.wellHover : "transparent"
@@ -486,6 +535,7 @@ ColumnLayout {
                 MouseArea {
                   id: forgetMouse
                   anchors.fill: parent
+                  enabled: forgetButton.shown
                   hoverEnabled: true
                   cursorShape: Qt.PointingHandCursor
                   onClicked: wf.forget(row.modelData)
@@ -512,13 +562,13 @@ ColumnLayout {
         Layout.topMargin: 4
         Layout.bottomMargin: 4
         Layout.preferredHeight: 1
-        color: wf.host.theme.withAlpha(wf.text, 0.09)
+        color: wf.host.theme.fill("subtle")
       }
       Rectangle {
         Layout.fillWidth: true
         Layout.preferredHeight: 42
         radius: 8
-        color: settingsMouse.containsMouse || (wf.usingKeys && wf.cursor === "settings") ? wf.tile : "transparent"
+        color: settingsMouse.pressed ? wf.well : settingsMouse.containsMouse || (wf.usingKeys && wf.cursor === "settings") ? wf.tile : "transparent"
         Text {
           anchors.left: parent.left
           anchors.leftMargin: 10
@@ -526,6 +576,7 @@ ColumnLayout {
           text: "Wi-Fi 设置…"
           color: wf.text
           font.family: wf.host.theme.textFontFamily
+          font.letterSpacing: wf.host.theme.tracking(wf.host.theme.textFontFamily, wf.host.theme.px(15))
           font.pixelSize: wf.host.theme.px(15)
         }
         MouseArea {

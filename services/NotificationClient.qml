@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../components/IconSource.js" as IconSource
 
 // The island's side of the guilhermerisu.notifications companion. The
 // companion writes the notifications on screen to island-feed.json and keeps
@@ -32,17 +33,14 @@ Item {
   function iconSource(row, appIconOnly) {
     if (!row) return ""
     if (agent(row)) return ""
-    var value = String((appIconOnly ? "" : row.image) || row.appIcon || "")
-    if (value === "") return ""
-    if (value.indexOf("file://") === 0 || value.indexOf("image://") === 0) return value
-    if (value.charAt(0) === "/") return "file://" + value
-    return Quickshell.iconPath(value, true)
+    return IconSource.source((appIconOnly ? "" : row.image) || row.appIcon)
   }
   function agent(row) {
     // The timer addon's, sent under its own app name (see TimerAddon).
     if (String(row.app || "") === "Island Timer") return "timer"
     var summary = String(row.summary || "")
     if (summary === "Claude Code") return "claude"
+    if (summary === "Gemini" || summary === "Antigravity" || summary === "agy") return "gemini"
     var fromTerminal = /ghostty|kitty|alacritty|foot|wezterm/i.test(String(row.appIcon || "") + " " + String(row.app || ""))
     if (summary === "Codex" || (fromTerminal && /^(Ghostty|kitty|Alacritty|foot|WezTerm)$/.test(summary))) return "codex"
     return ""
@@ -50,6 +48,7 @@ Item {
   readonly property var brands: ({
     claude: { glyph: "", tile: "#d97757", ink: "#ffffff" },
     codex: { glyph: "", tile: "#f2f2f2", ink: "#000000" },
+    gemini: { glyph: "✦", tile: "#1a73e8", ink: "#ffffff" },
     timer: { glyph: "󰔛", tile: "#ff9f0a", ink: "#ffffff" }
   })
   function brand(row) {
@@ -59,6 +58,7 @@ Item {
   function title(row) {
     if (!row) return "通知"
     if (agent(row) === "codex") return "Codex"
+    if (agent(row) === "gemini") return "Gemini"
     return String(row.summary || row.app || "通知")
   }
   function age(timestamp) {
@@ -128,19 +128,24 @@ Item {
   }
   // Runs one of the companion's per-notification methods (dismissKey,
   // invokeKey) on `row`.
-  //
-  // This one stays a CLI call on purpose. The only service handle a bar plugin
-  // is handed is the shell's narrow proxy (shell.qml pluginFirstPartyServiceFor)
-  // and it forwards exactly setDoNotDisturb / setNightlight / setIdleEnabled /
-  // runAction / playerKey / selectPlayer — the per-notification methods live on
-  // the companion's IpcHandler, and a replacement bar may not reach another
-  // plugin's live service object at all. DND does go in-process (Controls.qml),
-  // and resolves to the companion because it declares omarchy.clonedFrom.
   function command(method, row) {
     proc.command = ["omarchy-shell", "notifications", method, key(row)]
     proc.running = true
   }
   Process { id: proc; running: false; onExited: client.refreshHistory() }
+
+  // Takes the user to where a notification came from. One still on screen
+  // (`live`) is invoked through the companion: its default action, or else the
+  // sending app's window. One only in the history has nothing left to invoke,
+  // so the sending app's window is focused here.
+  function open(row, live) {
+    if (live || row.isActive) command("invokeKey", row)
+    else if (row.app) {
+      focusProc.command = ["omarchy-hyprland-focus-app", String(row.app)]
+      focusProc.startDetached()
+    }
+  }
+  Process { id: focusProc }
 
   function clearAll() {
     history = []

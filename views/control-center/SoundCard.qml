@@ -28,48 +28,66 @@ CcSection {
       if (card.controls.sink.audio.muted && v > 0) card.controls.sink.audio.muted = false
     }
   }
-  // Output picker, revealed by the › button.
-  Repeater {
-    model: !galleryPreview && card.center.outputsOpen && !card.center.editMode ? card.controls.outputs : []
-    delegate: Rectangle {
-      id: outputRow
-      required property var modelData
-      readonly property bool isDefault: modelData === card.controls.sink
-      Layout.fillWidth: true
-      Layout.preferredHeight: 32
-      radius: 7
-      color: outputMouse.containsMouse ? card.center.host.theme.withAlpha(card.center.text, 0.08) : "transparent"
-      Text {
-        anchors.left: parent.left
-        anchors.leftMargin: 10
-        anchors.right: outputCheck.left
-        anchors.rightMargin: 8
-        anchors.verticalCenter: parent.verticalCenter
-        text: String(outputRow.modelData.description || outputRow.modelData.nickname || outputRow.modelData.name || "")
-        textFormat: Text.PlainText
-        elide: Text.ElideRight
-        color: outputRow.isDefault ? card.center.text : card.center.textMuted
-        font.family: card.center.host.theme.textFontFamily
-        font.pixelSize: card.center.host.theme.px(12)
-      }
-      Text {
-        id: outputCheck
-        anchors.right: parent.right
-        anchors.rightMargin: 10
-        anchors.verticalCenter: parent.verticalCenter
-        visible: outputRow.isDefault
-        text: "󰄬"
-        color: card.center.accent
-        font.family: card.center.iconFont
-        font.pixelSize: card.center.host.theme.px(14)
-      }
-      MouseArea {
-        id: outputMouse
-        anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        onClicked: Pipewire.preferredDefaultAudioSink = outputRow.modelData
-      }
+  // Output picker, revealed by the › button. The rows are kept by sink name
+  // while it's closed too, so a stream coming or going doesn't rebuild them
+  // and opening the picker doesn't animate every row in. A ListView rather
+  // than a Repeater, so an output that goes away fades out in place while
+  // the rest slide up (the card's height follows, in ControlLayout).
+  readonly property bool outputsShown: !galleryPreview && card.center.outputsOpen && !card.center.editMode
+  KeyedListModel {
+    id: outputRows
+    // The label rides along, so a row still reads right while it fades out
+    // after its node is gone.
+    values: card.galleryPreview ? [] : card.controls.outputs.map(function(n) {
+      return { name: String(n.name || n.id), label: String(n.description || n.nickname || n.name || "") }
+    })
+    keyOf: function(r) { return r.name }
+  }
+  // The live node for a row: the model holds plain values only.
+  function outputFor(name) {
+    var outputs = card.controls.outputs
+    for (var i = 0; i < outputs.length; i++) if (String(outputs[i].name || outputs[i].id) === name) return outputs[i]
+    return null
+  }
+  ListView {
+    id: outputList
+    Layout.fillWidth: true
+    Layout.preferredHeight: contentHeight
+    interactive: false
+    spacing: 6
+    // Fades with the picker opening and closing, while the card's height
+    // eases; out on the shorter exit pace.
+    opacity: card.outputsShown ? 1 : 0
+    visible: opacity > 0.01
+    Behavior on opacity { MotionAnimation { theme: card.center.host.theme; pace: card.outputsShown ? "fade" : "exit"; curve: card.outputsShown ? "fade" : "exit" } }
+    model: outputRows.model
+    // An output plugged in while the picker is open fades in; one unplugged
+    // fades out where it was. The first fill just appears.
+    add: Transition {
+      enabled: outputRows.primed && card.outputsShown
+      MotionAnimation { theme: card.center.host.theme; property: "opacity"; from: 0; to: 1; pace: "fade"; curve: "fade" }
+    }
+    remove: Transition {
+      enabled: card.outputsShown
+      MotionAnimation { theme: card.center.host.theme; property: "opacity"; to: 0; pace: "exit"; curve: "exit" }
+    }
+    // Also settles opacity, in case a row was still fading in.
+    displaced: Transition {
+      MotionAnimation { theme: card.center.host.theme; property: "y"; pace: "standard" }
+      MotionAnimation { theme: card.center.host.theme; property: "opacity"; to: 1; pace: "fade"; curve: "fade" }
+    }
+    delegate: CcDeviceRow {
+      id: output
+      required property var entry
+      readonly property var modelData: card.outputFor(entry.name)
+      width: ListView.view.width
+      height: 32
+      enabled: !!modelData
+      center: card.center
+      device: modelData || ({ description: entry.label })
+      selected: !!modelData && modelData === card.controls.sink
+      icon: "󰓃"
+      onPicked: if (modelData) Pipewire.preferredDefaultAudioSink = modelData
     }
   }
   Text {
@@ -77,6 +95,8 @@ CcSection {
     text: "无可用音频输出"
     color: card.center.textMuted
     font.family: card.center.host.theme.textFontFamily
+    font.letterSpacing: card.center.host.theme.tracking(card.center.host.theme.textFontFamily, card.center.host.theme.px(12))
+    font.features: { "tnum": 1 }
     font.pixelSize: card.center.host.theme.px(12)
     Layout.fillWidth: true
   }

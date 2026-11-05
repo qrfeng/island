@@ -1,7 +1,6 @@
 import QtQuick
 import Quickshell
 import Quickshell.Bluetooth
-import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Networking
 import Quickshell.Services.Pipewire
@@ -9,7 +8,8 @@ import Quickshell.Services.UPower
 
 // What the control center's controls show and do: network, sound,
 // microphone, Bluetooth, battery and power profile, keyboard layout, Focus,
-// Night Shift, Game Mode and brightness, plus which controls are shown and in
+// Night Shift, Game Mode, Stay Awake, Screensaver, Screenshot, Screen Recording,
+// Dictate, reminders and brightness, plus which controls are shown and in
 // what order (saved in the island's settings), enabled addons' tiles among
 // them (see addons/Addon.qml). Nothing here is drawn.
 Item {
@@ -19,7 +19,7 @@ Item {
 
   // --- Which controls, in what order ---
 
-  readonly property var known: ["wifi", "bluetooth", "focus", "game", "night", "power", "keyboard", "sound", "microphone", "microphoneMute", "display"]
+  readonly property var known: ["wifi", "bluetooth", "focus", "game", "night", "power", "keyboard", "sound", "microphone", "microphoneMute", "awake", "screensaver", "screenshot", "screenrecord", "dictate", "reminder", "display"]
     .concat(host.addons.tiles.map(function(tile) { return tile.key }))
   readonly property var keys: {
     var known = controls.known
@@ -42,15 +42,26 @@ Item {
   function title(key) {
     var tile = host.addons.tileFor(key)
     if (tile) return String(tile.title || key)
-    var names = { wifi: "网络", bluetooth: "蓝牙", focus: "勿扰", game: "游戏模式", night: "夜览", power: "电源模式", keyboard: "键盘", sound: "声音", microphone: "麦克风", microphoneMute: "麦克风", display: "显示" }
+    var names = { wifi: "Wi-Fi / 有线网络", bluetooth: "蓝牙", focus: "勿扰", game: "游戏模式", night: "夜览", power: "电源模式", keyboard: "键盘", awake: "保持唤醒", screensaver: "屏保", screenshot: "截图", screenrecord: "录屏", dictate: "语音听写", reminder: "待办提醒", sound: "声音", microphone: "麦克风", microphoneMute: "麦克风", display: "显示" }
     return names[key] || key
   }
+  // Controls that stay out of the layout until added from the gallery, even
+  // for settings saved before they existed.
+  readonly property var optIn: ({ microphoneMute: "microphoneMuteControl", awake: "stayAwakeControl", screensaver: "screensaverControl", screenshot: "screenshotControl", screenrecord: "screenRecordControl", dictate: "dictateControl", reminder: "reminderControl" })
+  readonly property string pluginTilePrefix: "plugins."
+  function isPluginTile(key) { return String(key).indexOf(pluginTilePrefix) === 0 }
   function isShown(key) {
-    if (key === "microphoneMute" && !settings.microphoneMuteControl) return false
+    if (optIn[key] && !settings[optIn[key]]) return false
+    if (isPluginTile(key) && String(settings.controlCenterPlugins || "").split(",").indexOf(key) === -1) return false
     return String(settings.controlCenterHidden || "").split(",").indexOf(key) === -1
   }
   function setShown(key, shown) {
-    if (key === "microphoneMute") settings.microphoneMuteControl = shown
+    if (optIn[key]) settings[optIn[key]] = shown
+    if (isPluginTile(key)) {
+      var added = String(settings.controlCenterPlugins || "").split(",").filter(function(item) { return item !== "" && item !== key })
+      if (shown) added.push(key)
+      settings.controlCenterPlugins = added.join(",")
+    }
     var hidden = String(settings.controlCenterHidden || "").split(",").filter(function(item) { return item !== "" && item !== key })
     if (!shown) hidden.push(key)
     settings.controlCenterHidden = hidden.join(",")
@@ -60,7 +71,10 @@ Item {
   function refresh() {
     if (!brightnessRead.running) brightnessRead.running = true
     if (!gameModeRead.running) gameModeRead.running = true
-    if (!keyboardRead.running) keyboardRead.running = true
+    host.keyboard.refresh()
+    if (!screensaverRead.running) screensaverRead.running = true
+    if (!reminderRead.running) reminderRead.running = true
+    if (!voxtypeCheck.running) voxtypeCheck.running = true
   }
 
   // --- Network ---
@@ -76,8 +90,6 @@ Item {
     return fallback
   }
   readonly property var wifiDevice: findDevice(DeviceType.Wifi)
-  // Ethernet is reported nowhere in the UI right now (2026-10-16): the network
-  // tile is Wi-Fi only. Kept so bringing it back is one line per function.
   readonly property var wiredDevice: findDevice(DeviceType.Wired)
   readonly property var wifiNetwork: {
     var nets = wifiDevice && wifiDevice.networks ? wifiDevice.networks.values : []
@@ -107,6 +119,18 @@ Item {
   }
 
   // --- Bluetooth ---
+  // Turning it on lifts rfkill's soft block first (Omarchy's Bluetooth off
+  // sets it), or the adapter refuses to power up.
+  function setBluetooth(on) {
+    if (!btAdapter) return
+    if (!on) { btAdapter.enabled = false; return }
+    rfkillUnblock.running = true
+  }
+  Process {
+    id: rfkillUnblock
+    command: ["rfkill", "unblock", "bluetooth"]
+    onExited: if (controls.btAdapter) controls.btAdapter.enabled = true
+  }
   readonly property var btAdapter: Bluetooth.defaultAdapter
   readonly property var btConnected: {
     var devs = Bluetooth.devices ? Bluetooth.devices.values : []
@@ -130,50 +154,21 @@ Item {
     Quickshell.execDetached(["omarchy-powerprofiles-set", "autodetect", next])
   }
 
-  // --- Keyboard layout: the main keyboard's, from Hyprland ---
-  property string keyboardLayout: ""
-  property int keyboardLayoutCount: 1
-  readonly property string keyboardLabel: keyboardLayout || "未知"
-  Process {
-    id: keyboardRead
-    command: ["hyprctl", "devices", "-j"]
-    stdout: StdioCollector {
-      waitForEnd: true
-      onStreamFinished: {
-        try {
-          var boards = JSON.parse(text).keyboards || []
-          var main = boards.filter(function(k) { return k.main })[0] || boards[0]
-          if (!main) return
-          controls.keyboardLayout = String(main.active_keymap || "")
-          controls.keyboardLayoutCount = String(main.layout || "").split(",").filter(function(l) { return l !== "" }).length || 1
-        } catch (e) {}
-      }
-    }
-  }
-  // "activelayout>>keyboard,layout" arrives whenever any keyboard switches;
-  // Hyprland is only asked for the rest when the layout's name is new.
-  Connections {
-    target: Hyprland
-    function onRawEvent(event) {
-      if (event.name !== "activelayout" || keyboardRead.running) return
-      if (event.parse(2)[1] !== controls.keyboardLayout) keyboardRead.running = true
-    }
-  }
-  Process { id: keyboardSwitch; command: ["hyprctl", "switchxkblayout", "all", "next"] }
-  function nextKeyboardLayout() {
-    if (keyboardLayoutCount > 1) keyboardSwitch.running = true
-  }
-
+  // --- Keyboard layout: the main keyboard's (see KeyboardLayout) ---
+  readonly property string keyboardLabel: host.keyboard.name || "未知"
 
   // --- Shell services ---
   readonly property var notifications: host.shell ? host.shell.firstPartyServiceFor("omarchy.notifications") : null
   readonly property var nightlight: host.shell ? host.shell.firstPartyServiceFor("omarchy.nightlight") : null
+  readonly property var idle: host.shell ? host.shell.firstPartyServiceFor("omarchy.idle") : null
   readonly property bool dnd: notifications ? !!notifications.doNotDisturb : false
   readonly property bool nightOn: nightlight ? !!nightlight.enabled : false
+  readonly property bool stayAwake: idle ? !!idle.stayAwake : false
   function controlPresent(key) {
     var tile = host.addons.tileFor(key)
     if (tile) return tile.present !== false
     if (key === "night") return !!nightlight
+    if (key === "awake") return !!idle
     if (isMicrophoneControl(key)) return !!(microphoneSource && microphoneSource.audio)
     if (key === "sound") return !!(sink && sink.audio)
     if (key === "display") return brightnessAvailable
@@ -186,52 +181,77 @@ Item {
   }
   function controlIcon(key) {
     if (key === "microphoneMute") return microphoneMuted ? "󰍭" : "󰍬"
-    if (key === "wifi") return Networking.wifiEnabled ? "\uf1eb" : "󰖪"
+    if (key === "wifi") return wifiDevice ? (Networking.wifiEnabled ? "\uf1eb" : "󰖪") : "󰌗"
     if (key === "bluetooth") return btAdapter && btAdapter.enabled ? "󰂯" : "󰂲"
     if (key === "focus") return "󰍶"
     if (key === "game") return "󰊗"
+    if (key === "awake") return stayAwake ? "󰅶" : "󰛊"
+    if (key === "screensaver") return screensaverOn ? "󱄄" : "󰶐"
+    if (key === "screenshot") return "󰹑"
+    if (key === "screenrecord") return "󰻃"
+    if (key === "dictate") return dictation === "transcribing" ? "󰔟" : ""
+    if (key === "reminder") return "󰢌"
     if (key === "power") return profileIcons[profileName] || "󰾅"
     if (key === "keyboard") return "󰌌"
     return "󰖔"
   }
-  function controlTitle(key) { return key === "wifi" ? "Wi-Fi" : title(key) }
+  function controlTitle(key) { return key === "wifi" ? (wifiDevice ? "Wi-Fi" : "有线网络") : title(key) }
   function controlSubtitle(key) {
     if (key === "microphoneMute") return microphoneMuted ? "已静音" : "未静音"
-    if (key === "wifi") return !Networking.wifiEnabled ? "关闭" : wifiNetwork ? wifiNetwork.name : "未连接"
-    if (key === "bluetooth") return !btAdapter ? "不可用" : !btAdapter.enabled ? "关闭" : btConnected ? String(btConnected.name || "已连接") : "开启"
-    if (key === "focus") return dnd ? "开启" : "关闭"
-    if (key === "game") return gameMode ? "开启" : "关闭"
+    if (key === "wifi") return wifiDevice
+      ? (!Networking.wifiEnabled ? "已关闭" : wifiNetwork ? wifiNetwork.name : "未连接")
+      : (wiredDevice && wiredDevice.connected ? "已连接" : "未连接")
+    if (key === "bluetooth") return !btAdapter ? "不可用" : !btAdapter.enabled ? "已关闭" : btConnected ? String(btConnected.name || "已连接") : "已开启"
+    if (key === "focus") return dnd ? "已开启" : "已关闭"
+    if (key === "game") return gameMode ? "已开启" : "已关闭"
+    if (key === "awake") return stayAwake ? "已开启" : "已关闭"
+    if (key === "screensaver") return screensaverOn ? "已开启" : "已关闭"
+    if (key === "screenshot") return "区域或窗口"
+    if (key === "screenrecord") return recorder.recording ? recorder.timeText(recorder.elapsed) : recorder.active ? "保存中…" : "已关闭"
+    if (key === "dictate") return !voxtypeInstalled ? "未安装" : dictation === "recording" ? "聆听中…" : dictation === "transcribing" ? "转写中…" : "已关闭"
+    if (key === "reminder") return reminderCount === 0 ? "暂无提醒" : reminderCount === 1 ? "1 条进行中" : reminderCount + " 条进行中"
     if (key === "power") return profileLabels[profileName] || "平衡"
     if (key === "keyboard") return keyboardLabel
     return nightOn ? "开启" : "关闭"
   }
   function controlChecked(key) {
     if (key === "microphoneMute") return microphoneMuted
-    if (key === "wifi") return Networking.wifiEnabled
+    if (key === "wifi") return wifiDevice ? Networking.wifiEnabled : !!(wiredDevice && wiredDevice.connected)
     if (key === "bluetooth") return !!(btAdapter && btAdapter.enabled)
     if (key === "focus") return dnd
     if (key === "game") return gameMode
+    if (key === "awake") return stayAwake
+    if (key === "screensaver") return screensaverOn
+    if (key === "screenrecord") return recorder.active
+    if (key === "dictate") return dictation !== "idle"
+    if (key === "reminder") return reminderCount > 0
     if (key === "power") return profileName !== "balanced"
-    if (key === "keyboard") return false
+    if (key === "keyboard" || key === "screenshot") return false
     return nightOn
   }
   function controlAvailable(key) {
     if (key === "microphoneMute") return microphoneReady
-    if (key === "wifi") return !!wifiDevice && Networking.wifiHardwareEnabled !== false
+    if (key === "wifi") return wifiDevice ? Networking.wifiHardwareEnabled !== false : !!wiredDevice
     if (key === "bluetooth") return !!btAdapter
     if (key === "focus") return !!notifications
     return true
   }
-  // With no Wi-Fi device there is nothing to switch, so the tile only reports.
+  // Ethernet only reports; there's nothing to switch.
   function controlClickable(key) { return key !== "wifi" || !!wifiDevice }
   function toggleControl(key) {
     if (key === "microphoneMute") { toggleMicrophoneMute(); return }
     if (key === "wifi" && wifiDevice) Networking.wifiEnabled = !Networking.wifiEnabled
-    else if (key === "bluetooth" && btAdapter) btAdapter.enabled = !btAdapter.enabled
+    else if (key === "bluetooth" && btAdapter) setBluetooth(!btAdapter.enabled)
     else if (key === "focus" && notifications) notifications.setDoNotDisturb(!dnd)
     else if (key === "game") setGameMode(!gameMode)
+    else if (key === "awake" && idle) idle.setIdleEnabled(stayAwake)
+    else if (key === "screensaver") setScreensaver(!screensaverOn)
+    else if (key === "screenshot") takeScreenshot()
+    else if (key === "screenrecord") toggleRecording()
+    else if (key === "dictate") toggleDictation()
+    else if (key === "reminder") setReminder()
     else if (key === "power") cycleProfile()
-    else if (key === "keyboard") nextKeyboardLayout()
+    else if (key === "keyboard") host.keyboard.next()
     else if (key === "night" && nightlight) nightlight.setNightlight(!nightOn)
   }
 
@@ -250,6 +270,103 @@ Item {
     gameMode = on
     gameModeWrite.command = ["hyprctl", "eval", "hl.config({ animations = { enabled = " + (on ? "false" : "true") + " } })"]
     gameModeWrite.running = true
+  }
+
+  // --- Screensaver: Omarchy's "screensaver-off" toggle, as in its menu but
+  // without the notification ---
+  property bool screensaverOn: true
+  Process {
+    id: screensaverRead
+    command: ["omarchy-toggle-enabled", "screensaver-off"]
+    onExited: function(code) { controls.screensaverOn = code !== 0 }
+  }
+  Process { id: screensaverWrite; onExited: screensaverRead.running = true }
+  function setScreensaver(on) {
+    screensaverOn = on
+    screensaverWrite.command = ["omarchy-toggle", "screensaver-off", on ? "off" : "on"]
+    screensaverWrite.running = true
+  }
+
+  // --- Screenshot: Omarchy's, as on Print, once the island has closed so it
+  // isn't in the shot ---
+  Timer {
+    id: screenshotDelay
+    interval: 300
+    onTriggered: Quickshell.execDetached(["omarchy-capture-screenshot"])
+  }
+  function takeScreenshot() {
+    host.view = "rest"
+    screenshotDelay.restart()
+  }
+
+  // --- Screen recording: stops one, or opens Omarchy's recording options
+  // (audio, webcam) in the island's menu, as Alt+Print does ---
+  readonly property var recorder: host.recorder
+  function toggleRecording() {
+    if (recorder.recording) recorder.stop()
+    else if (!recorder.active) {
+      host.menuRoute = "trigger.capture.screenrecord"
+      host.view = "menu"
+    }
+  }
+
+  // --- Dictate: Omarchy's voxtype dictation, as on Super+Ctrl+X, once the
+  // island has closed so the text lands in the focused window; offers
+  // Omarchy's installer when voxtype isn't there ---
+  property bool voxtypeInstalled: false
+  // "idle", "recording" or "transcribing", followed only while the control
+  // is in the control center.
+  property string dictation: "idle"
+  Process {
+    id: voxtypeCheck
+    command: ["omarchy-cmd-present", "voxtype"]
+    onExited: function(code) { controls.voxtypeInstalled = code === 0 }
+  }
+  Process {
+    command: ["omarchy-voxtype-status"]
+    running: controls.voxtypeInstalled && !!controls.settings.dictateControl
+    onRunningChanged: if (!running) controls.dictation = "idle"
+    stdout: SplitParser {
+      onRead: function(line) {
+        try {
+          var data = JSON.parse(line)
+          var state = String(data.alt || data.class || "idle")
+          controls.dictation = state === "recording" || state === "transcribing" ? state : "idle"
+        } catch (e) {}
+      }
+    }
+  }
+  Timer {
+    id: dictationDelay
+    interval: 300
+    onTriggered: Quickshell.execDetached(["voxtype", "record", "toggle"])
+  }
+  function toggleDictation() {
+    if (!voxtypeInstalled) {
+      host.view = "rest"
+      Quickshell.execDetached(["omarchy-launch-floating-terminal-with-presentation", "omarchy-voxtype-install"])
+      return
+    }
+    host.view = "rest"
+    dictationDelay.restart()
+  }
+
+  // --- Reminders: Omarchy's set-a-reminder flow, as on Super+Ctrl+R, with
+  // how many are pending ---
+  property int reminderCount: 0
+  Process {
+    id: reminderRead
+    command: ["omarchy-reminder", "show", "--json"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        try { controls.reminderCount = Number(JSON.parse(text).count) || 0 } catch (e) {}
+      }
+    }
+  }
+  function setReminder() {
+    host.view = "rest"
+    Quickshell.execDetached(["omarchy-reminder", "-i"])
   }
 
   // --- Brightness (the Display card hides when the output has no control) ---

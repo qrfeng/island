@@ -3,8 +3,9 @@ import "../../components"
 import Quickshell.Io
 
 // Power menu hosted by the island, styled after Apple's Control Center: a
-// row of squircle tiles (icon over label); the selected tile fills with the
-// theme accent and grows a touch. ←/→ (or Tab, or the wheel) to
+// row of squircle tiles (icon over label); the selected tile lifts to a
+// lighter grey inside a thin accent ring, so the accent marks the choice
+// without shouting before anything is picked. ←/→ (or Tab, or the wheel) to
 // move, Enter to run, Esc to close; clicking a tile runs it. Mirrors
 // Omarchy's System menu, including its suspend/hibernate availability rules.
 Item {
@@ -24,18 +25,16 @@ Item {
   property bool suspendAvailable: true
   property bool hibernateAvailable: false
   readonly property var actions: {
-    // `key` is what the code matches on; `label` is display text, so the
-    // wording can change without breaking `lockIndex`.
-    var list = [{ key: "off", label: "关机", icon: "󰐥", command: ["omarchy-system-shutdown"] }]
-    list.push({ key: "reboot", label: "重启", icon: "󰜉", command: ["omarchy-system-reboot"] })
-    list.push({ key: "lock", label: "锁定", icon: "", command: ["omarchy-system-lock"] })
-    if (hibernateAvailable) list.push({ key: "hibernate", label: "休眠", icon: "󰤁", command: ["systemctl", "hibernate"] })
-    if (suspendAvailable) list.push({ key: "suspend", label: "睡眠", icon: "󰖔", command: ["systemctl", "suspend"] })
+    var list = [{ label: "关机", icon: "󰐥", command: ["omarchy-system-shutdown"] }]
+    list.push({ label: "重启", icon: "󰜉", command: ["omarchy-system-reboot"] })
+    list.push({ label: "Lock", icon: "󰍁", command: ["omarchy-system-lock"] })
+    if (hibernateAvailable) list.push({ label: "休眠", icon: "󰜗", command: ["systemctl", "hibernate"] })
+    if (suspendAvailable) list.push({ label: "挂起", icon: "󰖔", command: ["systemctl", "suspend"] })
     return list
   }
   property int currentIndex: 0
   readonly property int lockIndex: {
-    for (var i = 0; i < actions.length; i++) if (actions[i].key === "lock") return i
+    for (var i = 0; i < actions.length; i++) if (actions[i].label === "Lock") return i
     return 0
   }
 
@@ -123,9 +122,14 @@ Item {
           width: power.tileWidth
           height: power.tileHeight
           radius: 23
-          color: slot.isSelected ? power.host.theme.accent : power.host.theme.withAlpha(power.host.theme.text, 0.1)
-          scale: tileMouse.pressed ? 0.97 : slot.isSelected ? 1.025 : 1
+          color: power.host.theme.fill(slot.isSelected ? "stronger" : "raised")
+          border.width: 2
+          border.color: power.host.theme.withAlpha(power.host.theme.accent, slot.isSelected ? 1 : 0)
+          // The selected tile grows into the room left for it; pressed, any
+          // tile dips.
+          scale: tileMouse.pressed ? 0.97 : slot.isSelected ? 1.04 : 1
           Behavior on color { MotionColorAnimation { theme: power.host.theme } }
+          Behavior on border.color { MotionColorAnimation { theme: power.host.theme } }
           Behavior on scale { MotionAnimation { theme: power.host.theme; pace: tileMouse.pressed ? "press" : "standard" } }
 
           Column {
@@ -134,20 +138,20 @@ Item {
             Text {
               anchors.horizontalCenter: parent.horizontalCenter
               text: slot.modelData.icon
-              color: slot.isSelected ? power.host.theme.accentText : power.host.theme.text
+              color: power.host.theme.text
               font.family: power.host.theme.fontFamily
               font.pixelSize: power.host.theme.px(26)
-              Behavior on color { MotionColorAnimation { theme: power.host.theme } }
             }
             Text {
               anchors.horizontalCenter: parent.horizontalCenter
               text: slot.modelData.label
-              color: slot.isSelected ? power.host.theme.accentText : power.host.theme.text
+              color: power.host.theme.text
               opacity: slot.isSelected ? 1 : 0.8
+              Behavior on opacity { MotionAnimation { theme: power.host.theme; pace: "fade"; curve: "fade" } }
               font.family: power.host.theme.textFontFamily
+              font.letterSpacing: power.host.theme.tracking(power.host.theme.textFontFamily, power.host.theme.px(13))
               font.pixelSize: power.host.theme.px(13)
-              font.weight: Font.DemiBold
-              Behavior on color { MotionColorAnimation { theme: power.host.theme } }
+              font.weight: Font.Medium
             }
           }
         }
