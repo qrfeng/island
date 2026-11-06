@@ -41,6 +41,17 @@ Item {
     "Addons": { icon: "󰐕", color: settingsView.host.theme.system.blue, about: "Extras that stay unloaded until you add them." },
     "Keybinds": { icon: "󰥻", color: settingsView.host.theme.system.gray, about: "Keyboard shortcuts that open each part of the island." }
   })
+  // Page keys are compared all over (pages[], pageInfo[], every page's
+  // `visible:`), so they stay English internally and only the labels are
+  // Chinese. Addon pages already arrive with a Chinese title and pass through.
+  // Restored after the upstream merge of 2026-11-05 dropped it: SidebarItem.qml
+  // and PaneHeader.qml still call pageLabel(), so without it the sidebar and
+  // every pane header threw TypeError and drew no title.
+  readonly property var pageLabels: ({
+    "General": "通用", "Live Activities": "实时活动", "Notifications": "通知",
+    "Network": "网络", "Addons": "小组件", "Keybinds": "快捷键"
+  })
+  function pageLabel(page) { return pageLabels[page] || page }
   function pageMatches(page) {
     var query = searchQuery.trim().toLowerCase()
     if (query === "") return true

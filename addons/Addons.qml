@@ -364,6 +364,16 @@ Item {
     }
   }
 
+  // A `qs:`/`file:` URL as the path on disk it names, for spawning processes.
+  // Restored after the upstream merge of 2026-11-05 dropped it: stats, todos,
+  // missions and usage all spawn a script through it.
+  function path(u) {
+    var s = String(u)
+    var m = s.match(/^[a-zA-Z][a-zA-Z0-9+.\-]*:\/\/?/)
+    if (m) s = s.slice(m[0].length)
+    return decodeURIComponent(s)
+  }
+
   // An enabled addon's root by id, or null.
   function root(id) {
     for (var i = 0; i < loaded.length; i++) if (loaded[i].addon.id === id) return loaded[i]
