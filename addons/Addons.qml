@@ -99,7 +99,7 @@ Item {
         // 会话：位置对不上就变成误导，所以默认不弹，状态看控制中心那块磁贴。
         { key: "popup", label: "切换时弹提示", detail: "胶囊只出现在岛顶部，不在你正在打字的会话旁边；关掉后看「输入法」磁贴",
           type: "switch", default: false }
-      ] }
+      ] },
     { id: "docker", name: "容器", icon: "\ud83d\udca0", color: "#2496ed", default: false,
       source: "docker/DockerAddon.qml",
       // A container stack: three boxes on a hull, which is what the whale is.
