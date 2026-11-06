@@ -166,7 +166,9 @@ Column {
             model: panel.actions(card.mission)
             Rectangle {
               required property var modelData
-              readonly property bool held: chipTouch.pressed
+              // A HoverHandler reports `hovered` (it has no `pressed`) - reading
+              // the wrong name made this undefined and the chip never lit up.
+              readonly property bool held: chipTouch.hovered
               width: chipLabel.implicitWidth + theme.px(16)
               height: theme.px(21)
               radius: height / 2

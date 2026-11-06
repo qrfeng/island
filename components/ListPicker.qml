@@ -9,8 +9,10 @@ import QtQuick
 //
 // The owner filters: bind `items` to a list computed from `query`. Rows are
 // drawn by `row`, a component whose root declares `property var entry` and
-// `property bool selected`. An optional `side` component (same `entry`
-// property, bound to the selected item) is shown in a pane to the right of
+// `property bool selected` (and optionally `property bool fillSelection`,
+// for the views that fill the selected row with the accent). An optional
+// `side` component (same `entry` property, bound to the selected item) is
+// shown in a pane to the right of
 // the list, `sideWidth` wide.
 Item {
   id: picker
@@ -29,6 +31,9 @@ Item {
   // answers (Delete, Shift+Enter, ...). Empty by default, so every other
   // picker looks exactly as it did.
   property string hint: ""
+  // Spotlight-style selection: the selected row fills with the theme accent
+  // (rows should switch their text to host.theme.accentText when selected).
+  property bool fillSelection: false
   // How dim a `disabled:` row looks. The default suits a menu entry you cannot
   // pick right now; a view that lists a whole read-only layer (the keybinding
   // list's terminal layers) raises it so those rows stay readable.
@@ -246,7 +251,9 @@ Item {
       width: list.cellWidth - (picker.grid ? 6 : 0)
       height: list.cellHeight - (picker.grid ? 6 : 0)
       radius: 12
-      color: picker.grid ? picker.host.theme.accentFill("medium") : picker.host.theme.fill("raised")
+      color: picker.fillSelection ? picker.host.theme.accent
+        : picker.grid ? picker.host.theme.accentFill("medium")
+          : picker.host.theme.fill("raised")
       opacity: atDisabled ? 0.4 : 1
       Behavior on x { enabled: highlight.glides; MotionAnimation { theme: picker.host.theme; pace: "quick" } }
       Behavior on y { enabled: highlight.glides; MotionAnimation { theme: picker.host.theme; pace: "quick" } }
@@ -273,6 +280,10 @@ Item {
         onLoaded: {
           item.entry = Qt.binding(function() { return slot.modelData || ({}) })
           item.selected = Qt.binding(function() { return slot.isSelected })
+          // Rows that opt in (`property bool fillSelection`) get told when the
+          // accent sits under them; the highlight rectangle paints it anyway.
+          if (item.fillSelection !== undefined)
+            item.fillSelection = Qt.binding(function() { return picker.fillSelection && (picker.grid || slot.isSelected) })
         }
       }
       MouseArea {
