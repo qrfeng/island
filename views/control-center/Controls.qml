@@ -344,7 +344,10 @@ Item {
   function toggleDictation() {
     if (!voxtypeInstalled) {
       host.view = "rest"
-      Quickshell.execDetached(["omarchy-launch-floating-terminal-with-presentation", "omarchy-voxtype-install"])
+      // Omarchy renamed the Voxtype installer to omarchy-install-dictation-voxtype;
+      // the old omarchy-voxtype-install is not on the PATH, so the tile opened a
+      // floating terminal that could only print "command not found".
+      Quickshell.execDetached(["omarchy-launch-floating-terminal-with-presentation", "omarchy-install-dictation-voxtype"])
       return
     }
     host.view = "rest"

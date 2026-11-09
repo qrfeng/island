@@ -24,9 +24,14 @@ Item {
 
   property bool suspendAvailable: true
   property bool hibernateAvailable: false
+  // Power actions are `omarchy-system <logout|reboot|shutdown>` subcommands.
+  // The standalone `omarchy-system-reboot`/`-shutdown` binaries are not part of
+  // Omarchy, and a detached Process whose command is missing fails without a
+  // trace (Quickshell 0.3.2 gives Process no error signal), so keep these in
+  // the subcommand form.
   readonly property var actions: {
-    var list = [{ label: "关机", icon: "󰐥", command: ["omarchy-system-shutdown"] }]
-    list.push({ label: "重启", icon: "󰜉", command: ["omarchy-system-reboot"] })
+    var list = [{ label: "关机", icon: "󰐥", command: ["omarchy-system", "shutdown"] }]
+    list.push({ label: "重启", icon: "󰜉", command: ["omarchy-system", "reboot"] })
     list.push({ label: "Lock", icon: "󰍁", command: ["omarchy-system-lock"] })
     if (hibernateAvailable) list.push({ label: "休眠", icon: "󰜗", command: ["systemctl", "hibernate"] })
     if (suspendAvailable) list.push({ label: "挂起", icon: "󰖔", command: ["systemctl", "suspend"] })
