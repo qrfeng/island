@@ -10,29 +10,64 @@ import "../../components"
 // plugin it flips enabled. Shift+Enter always flips enabled, the same as
 // `omarchy plugin enable|disable`. An openable plugin shows its shortcut at
 // the right; clicking the keys opens Settings → Keybinds, where it is set.
+//
+// The second tab is the marketplace: Okomart's cached catalog of every
+// plugin the registry lists (see the marketplace section in PluginsAddon).
+// Enter installs, and since a plugin is code that will run, it asks once
+// more on the same row first; plugins with a safe update say 更新 instead.
+// Ctrl+Tab (or clicking a tab chip) switches between the two pages.
 ListPicker {
   id: plugins
   placeholder: "搜索插件"
-  emptyText: all.length ? "无匹配插件" : loading ? "加载中…" : "还没有添加插件"
+  hint: "Ctrl+Tab 换页 · ⇧⏎ 开关"
+  tabs: [{ label: "已装", count: all.length }, { label: "集市", count: addon.marketAvailable }]
+  tabIndex: addon.marketTab
+  onTabChosen: function(index) {
+    addon.marketTab = index
+    if (index === 1 && !addon.marketLoading) addon.readCached()
+  }
+  emptyText: addon.marketTab === 1
+    ? (addon.marketLoading ? "目录更新中…" : "无匹配插件")
+    : all.length ? "无匹配插件" : loading ? "加载中…" : "还没有添加插件"
   rowHeight: 46
   visibleRows: 9
   items: {
     var q = query.trim().toLowerCase()
-    return all.filter(function(p) {
+    var match = function(p) {
       return !q || p.name.toLowerCase().indexOf(q) !== -1 || p.id.toLowerCase().indexOf(q) !== -1
-    })
+        || String(p.desc || "").toLowerCase().indexOf(q) !== -1
+    }
+    if (addon.marketTab === 1) return addon.marketHeader.concat(addon.catalogRows.filter(match))
+    return all.filter(function(p) { return match(p) })
   }
   onChosen: function(entry) {
+    if (entry.pseudo) {
+      if (entry.key === "__refresh__") addon.refreshMarket()
+      return
+    }
+    if (entry.market) {
+      // An installed plugin keeps its normal behaviour wherever it is shown.
+      var inst = addon.entryFor(entry.id)
+      if (inst) {
+        if (inst.openable && inst.enabled) open(inst)
+        else setEnabled(inst, !inst.enabled)
+      } else addon.marketAction(entry)
+      return
+    }
     if (entry.openable && entry.enabled) open(entry)
     else setEnabled(entry, !entry.enabled)
   }
   onKeyFilter: function(event) {
     if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ShiftModifier)) {
-      if (selected) setEnabled(selected, !selected.enabled)
+      if (selected && !selected.market) setEnabled(selected, !selected.enabled)
       event.accepted = true
     }
   }
-  onActiveChanged: if (active) refresh()
+  onActiveChanged: {
+    if (!active) return
+    refresh()
+    if (addon.marketTab === 1 && !addon.marketLoading) addon.readCached()
+  }
 
   // The list, shortcuts, and actions live in the addon (see PluginsAddon),
   // which the control center's tiles share.
@@ -57,7 +92,7 @@ ListPicker {
         anchors.verticalCenter: parent.verticalCenter
         width: 24
         horizontalAlignment: Text.AlignHCenter
-        text: "󰐱"
+        text: pluginRow.entry.pseudo ? "󰑐" : pluginRow.entry.market ? "󰏗" : "󰐱"
         color: pluginRow.entry.enabled ? plugins.host.theme.accent : plugins.host.theme.muted
         font.family: plugins.host.theme.fontFamily
         font.pixelSize: plugins.host.theme.px(17)
@@ -82,7 +117,10 @@ ListPicker {
         }
         Text {
           width: parent.width
-          text: String(pluginRow.entry.id || "") + " · " + (pluginRow.entry.kinds || []).join(", ")
+          readonly property var entry: pluginRow.entry
+          text: entry.market
+            ? String(entry.id || "") + (entry.desc ? " · " + entry.desc : "")
+            : String(entry.id || "") + " · " + (entry.kinds || []).join(", ")
           textFormat: Text.PlainText
           elide: Text.ElideRight
           color: plugins.host.theme.muted
@@ -100,7 +138,7 @@ ListPicker {
       }
       Rectangle {
         id: keysChip
-        visible: pluginRow.entry.openable === true && pluginRow.entry.enabled === true
+        visible: pluginRow.entry.market !== true && pluginRow.entry.openable === true && pluginRow.entry.enabled === true
         anchors.right: stateLabel.left
         anchors.rightMargin: 10
         anchors.verticalCenter: parent.verticalCenter
@@ -124,8 +162,15 @@ ListPicker {
         id: stateLabel
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        text: pluginRow.entry.enabled ? (pluginRow.entry.openable ? "Open" : "On") : "Off"
-        color: pluginRow.entry.enabled ? plugins.host.theme.text : plugins.host.theme.muted
+        readonly property var pend: plugins.addon.pending
+        readonly property bool confirmed: !!pend && pend.id === pluginRow.entry.id
+        text: pluginRow.entry.market
+          ? (confirmed ? (pluginRow.entry.safeUpdate ? "再按 Enter 更新" : "再按 Enter 安装")
+            : pluginRow.entry.safeUpdate ? "更新" : pluginRow.entry.installed ? "已装" : "安装")
+          : pluginRow.entry.enabled ? (pluginRow.entry.openable ? "Open" : "On") : "Off"
+        color: pluginRow.entry.market
+          ? (confirmed || pluginRow.entry.safeUpdate ? plugins.host.theme.accent : plugins.host.theme.muted)
+          : pluginRow.entry.enabled ? plugins.host.theme.text : plugins.host.theme.muted
         font.family: plugins.host.theme.textFontFamily
         font.letterSpacing: plugins.host.theme.tracking(plugins.host.theme.textFontFamily, plugins.host.theme.px(12))
         font.pixelSize: plugins.host.theme.px(12)

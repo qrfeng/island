@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import Quickshell.Io
 import ".."
 
@@ -234,5 +235,177 @@ Addon {
     hint.command = ["notify-send", "-a", "Island Plugins", String(entry.name),
       "There is no panel here this plugin could open (" + (entry.kinds || []).join(" / ") + ") · Shift+Enter still enables or disables it"]
     hint.startDetached()
+  }
+
+  // ── The marketplace tab ─────────────────────────────────────────────────
+  // Okomart (b.okomart) keeps a local cache of Omarchy's plugin registry;
+  // the second tab of the list shows it and Enter installs from it. A plugin
+  // is arbitrary code that runs at the next shell start, so installing asks
+  // once more (a second Enter on the same row). Every call goes through
+  // env(1), because the helper takes its GitHub mirrors only through its
+  // environment and this shell may have none — see marketEnv.
+  readonly property string marketSrc: pluginsAddon.host.setup.pluginDir + "/../b.okomart"
+  readonly property string marketBin: marketSrc + "/bin/okomart"
+  // The 14MB registry file is fetched with a hardcoded 30s curl timeout, so a
+  // throttled public mirror can miss it. A loopback mirror service
+  // (okomart-registry-mirror.service + okomart-registry-update.timer) keeps a
+  // full copy hot and answers instantly; the public mirrors stay behind it as
+  // fallbacks and the list rotates one step per failed try.
+  readonly property var marketRegistryUrls: [
+    "https://127.0.0.1:17701/registry.json",
+    "https://cdn.jsdelivr.net/gh/HANCORE-linux/omarchy-plugin-marketplace@main/registry.json",
+    "https://raw.githubusercontent.com/HANCORE-linux/omarchy-plugin-marketplace/refs/heads/main/registry.json",
+    "https://gh-proxy.com/https://raw.githubusercontent.com/HANCORE-linux/omarchy-plugin-marketplace/refs/heads/main/registry.json"
+  ]
+  property int marketTry: 0
+  function marketEnv() {
+    return [
+      "OKOMART_GITHUB_RAW_BASE=https://gh-proxy.com/https://raw.githubusercontent.com",
+      "CURL_CA_BUNDLE=" + host.home + "/.local/share/okomart-mirror/ca-combined.pem",
+      // A cold crawl of ~6400 manifests cannot finish inside Okomart's 90s
+      // default deadline; give the refresh an hour and more workers.
+      "OKOMART_REFRESH_DEADLINE_SECONDS=3600",
+      "OKOMART_GITHUB_MANIFEST_WORKERS=24",
+      "OKOMART_MARKETPLACE_REGISTRY_URL=" + marketRegistryUrls[marketTry % marketRegistryUrls.length]
+    ]
+  }
+  property var catalog: []        // the active generation, as Okomart merged it
+  property string snapshotId: ""  // what `action` confirms against
+  property real checkedAt: 0      // when that generation was made
+  property bool marketLoading: false
+  property int marketTab: 0       // 0 = installed, 1 = marketplace
+  property var pending: null      // a first Enter on an install/update row
+  property string launchedId: ""  // the action.json record we await
+
+  readonly property var catalogRows: catalog.filter(function(p) { return p.catalog === true }).map(function(p) {
+    return {
+      key: "m:" + String(p.id), market: true,
+      id: String(p.id), name: String(p.name || p.id),
+      desc: String(p.description || ""),
+      author: String(p.author || ""),
+      version: String(p.version || ""),
+      kinds: p.kinds || [],
+      installed: !!p.installed, enabled: !!p.enabled, safeUpdate: !!p.safeUpdate
+    }
+  })
+  readonly property int marketAvailable: catalog.filter(function(p) { return p.catalog === true && !p.installed }).length
+  readonly property string checkedText: {
+    if (!checkedAt) return "目录还没同步过"
+    var d = new Date(checkedAt * 1000), n = new Date()
+    var hm = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2)
+    return d.toDateString() === n.toDateString() ? "今天 " + hm
+      : (d.getMonth() + 1) + " 月 " + d.getDate() + " 日 " + hm
+  }
+  readonly property var marketHeader: [{
+    key: "__refresh__", market: true, pseudo: true, disabled: pluginsAddon.marketLoading,
+    id: pluginsAddon.checkedText, name: pluginsAddon.marketLoading ? "目录更新中…" : "更新目录", desc: ""
+  }]
+
+  function okomartCmd(args) {
+    return ["/usr/bin/env"].concat(marketEnv()).concat([marketBin]).concat(args)
+  }
+  Process {
+    id: okProc
+    property string mode: ""      // cached | refresh | install | update
+    property string actionName: ""
+    property string streamText: ""
+    stdout: StdioCollector { waitForEnd: true; onStreamFinished: okProc.streamText = String(text || "") }
+    onExited: function(code) {
+      var out = okProc.streamText, d = null
+      try { d = JSON.parse(out.slice(Math.max(0, out.indexOf("{")))) } catch (e) {}
+      if (okProc.mode === "cached") {
+        marketLoading = false
+        if (code === 0 && d && d.ok !== false && d.plugins) {
+          marketTry = 0
+          catalog = d.plugins
+          snapshotId = String(d.snapshotId || "")
+          checkedAt = Number(d.checkedAt || 0)
+        }
+      } else if (okProc.mode === "refresh") {
+        // The helper fails the whole refresh when its one registry URL misses
+        // its 30s timeout; another mirror often succeeds, so rotate one step
+        // per failure before giving up. A failed refresh keeps the previous
+        // generation on disk, so the local read is worth running either way.
+        if (code !== 0 || (d && d.ok === false)) {
+          if (marketTry < marketRegistryUrls.length - 1) {
+            marketTry++
+            marketLoading = true
+            okProc.mode = "refresh"
+            okProc.streamText = ""
+            okProc.command = okomartCmd(["refresh", marketSrc, "--force"])
+            okProc.running = true
+            return
+          }
+          marketTry = 0
+          marketHint("目录更新失败：镜像都没能在时限内拉回目录，稍后可再试")
+        }
+        readCached()
+      } else if (okProc.mode !== "") {
+        // The action runs detached, in Okomart's worker; its terminal record
+        // lands in action.json (watched below). This only reports that it began.
+        if (code === 0 && d && d.ok !== false) pluginsAddon.launchedId = String(d.actionId || "")
+        else readCached()   // preflight may have rejected a stale snapshot; fetch a fresh one
+        marketHint(code === 0 && d && d.ok !== false
+          ? String(okProc.actionName) + " 已排队，完成后会再提示"
+          : String(okProc.actionName) + " 没能开始：" + String((d && (d.error || d.reason)) || "exit " + code))
+      }
+      okProc.mode = ""
+    }
+  }
+  function readCached() {
+    if (okProc.running) return
+    okProc.mode = "cached"
+    okProc.streamText = ""
+    okProc.command = okomartCmd(["cached", marketSrc])
+    okProc.running = true
+  }
+  function refreshMarket() {
+    if (okProc.running || marketLoading) return
+    marketLoading = true
+    marketTry = 0
+    okProc.mode = "refresh"
+    okProc.streamText = ""
+    okProc.command = okomartCmd(["refresh", marketSrc, "--force"])
+    okProc.running = true
+  }
+  function marketAction(entry) {
+    if (okProc.running) return
+    if (!snapshotId) { readCached(); return }
+    var kind = entry.safeUpdate ? "update" : "install"
+    if (pending && pending.id === entry.id && pending.kind === kind) {
+      pending = null
+      okProc.mode = kind
+      okProc.actionName = entry.name
+      okProc.streamText = ""
+      okProc.command = okomartCmd(["action", marketSrc, kind, entry.id, snapshotId])
+      okProc.running = true
+      return
+    }
+    pending = { id: entry.id, kind: kind }
+    pendingTimer.restart()
+  }
+  Timer { id: pendingTimer; interval: 6000; onTriggered: pluginsAddon.pending = null }
+
+  // Okomart's detached worker reports here: `running` while it works, then a
+  // terminal record (finishedAt + message) carrying the id we launched.
+  FileView {
+    id: actionState
+    path: (Quickshell.env("XDG_STATE_HOME") || pluginsAddon.host.home + "/.local/state") + "/okomart/action.json"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: {
+      var d = null
+      try { d = JSON.parse(String(text())) } catch (e) {}
+      if (!d || pluginsAddon.launchedId === "" || String(d.actionId || "") !== pluginsAddon.launchedId || !!d.running) return
+      pluginsAddon.launchedId = ""
+      marketHint(String(d.message || "操作结束"))
+      readCached()
+    }
+  }
+  Process { id: marketToast }
+  function marketHint(body) {
+    marketToast.command = ["notify-send", "-a", "Island Plugins", "Island 集市", String(body)]
+    marketToast.startDetached()
   }
 }
