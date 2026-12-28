@@ -16,9 +16,9 @@ import ".."
 Addon {
   id: displaysAddon
   settingsPages: [{
-    title: "Displays",
+    title: "显示器",
     source: Qt.resolvedUrl("DisplaysPage.qml"), properties: { displays: displaysAddon },
-    about: "Arrange your monitors and set how they look.",
+    about: "排列显示器并设置显示效果。",
     search: "displays monitors screens arrangement arrange resolution refresh rate hz scale scaling larger text more space rotation rotate portrait enable disable turn off hdr high dynamic range color colour profile 10-bit night shift brightness text size font hyprland"
   }]
 

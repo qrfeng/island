@@ -104,10 +104,10 @@ Item {
         out.push({ label: String(row.actions[i].label || ""), run: glance.pressButton.bind(glance, row, i) })
       if (row.stackSize > 1)
         out.push({ label: row.stackOpen ? "Show Less" : "Show " + (row.stackSize - 1) + " More", run: function() { glance.stackToggled(row.stackId) } })
-      out.push({ label: row.stackSize > 1 && !row.stackOpen ? "Clear Stack" : "Dismiss", run: function() { glance.dismissRow(row) } })
+      out.push({ label: row.stackSize > 1 && !row.stackOpen ? "清除堆叠" : "忽略", run: function() { glance.dismissRow(row) } })
     } else {
-      out.push({ label: "Open Notifications", run: function() { glance.center.host.view = "notifications" } })
-      out.push({ label: "Clear All", run: function() { glance.notifications.clearAll() } })
+      out.push({ label: "打开通知", run: function() { glance.center.host.view = "notifications" } })
+      out.push({ label: "全部清除", run: function() { glance.notifications.clearAll() } })
       var shown = 0
       for (var n = 0; n < notifications.history.length && shown < 4; n++) {
         var r = notifications.history[n]
@@ -118,7 +118,7 @@ Item {
           out.push({ label: String(r.actions[b].label || ""), run: glance.pressButton.bind(glance, r, b) })
       }
     }
-    if (row) out.push({ label: "Clear All", run: function() { glance.notifications.clearAll() } })
+    if (row) out.push({ label: "全部清除", run: function() { glance.notifications.clearAll() } })
     return out
   }
   function pressButton(row, index) { notifications.runAction(row, index) }
@@ -261,7 +261,7 @@ Item {
         width: parent.width - bell.width - parent.spacing
         textFormat: Text.PlainText
         elide: Text.ElideRight
-        text: !glance.head ? "No notifications"
+        text: !glance.head ? "没有通知"
           : glance.total + (glance.total === 1 ? " notification" : " notifications") + (glance.app ? " · " + glance.app : "")
         color: glance.head ? glance.center.text : glance.center.textMuted
         font.family: glance.theme.textFontFamily
@@ -411,14 +411,14 @@ Item {
               glyph: true
               text: "󰇘"
               onClicked: glance.openMenu(card, banner.row)
-              Tooltip { theme: glance.theme; text: "Buttons" }
+              Tooltip { theme: glance.theme; text: "按钮" }
             }
             Chip {
               visible: banner.stacked
               center: glance.center
-              text: banner.row.stackOpen ? "Less" : "+" + (banner.row.stackSize - 1)
+              text: banner.row.stackOpen ? "收起" : "+" + (banner.row.stackSize - 1)
               onClicked: glance.stackToggled(banner.row.stackId)
-              Tooltip { theme: glance.theme; text: banner.row.stackOpen ? "Fold the stack" : "Show the stack" }
+              Tooltip { theme: glance.theme; text: banner.row.stackOpen ? "折叠堆叠" : "展开堆叠" }
             }
           }
           // The × of the full list, where the time was.
@@ -451,7 +451,7 @@ Item {
               anchors.margins: -3
               onClicked: glance.dismissRow(banner.row)
             }
-            Tooltip { theme: glance.theme; text: banner.folded ? "Clear Stack" : "Dismiss" }
+            Tooltip { theme: glance.theme; text: banner.folded ? "清除堆叠" : "忽略" }
           }
         }
       }

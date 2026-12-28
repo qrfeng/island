@@ -91,7 +91,7 @@ Item {
       }
       Text {
         Layout.fillWidth: true
-        text: notice.asking ? "Waiting for your answer" : "Task completed"
+        text: notice.asking ? "等待你的回答" : "任务完成"
         color: notice.theme.secondary
         font.family: notice.theme.textFontFamily
         font.pixelSize: notice.theme.size.subheadline

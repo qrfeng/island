@@ -214,11 +214,11 @@ Item {
     onClicked: shortcutRow.keybinds.clearShortcut(shortcutRow.entry.id)
     activeFocusOnTab: shortcutRow.clearable
     Accessible.role: Accessible.Button
-    Accessible.name: "Remove Shortcut" + " · " + shortcutRow.entry.label
+    Accessible.name: "移除快捷键" + " · " + shortcutRow.entry.label
     Accessible.onPressAction: if (shortcutRow.clearable) clicked()
     Keys.onReturnPressed: clicked()
     Keys.onSpacePressed: clicked()
-    Tooltip { theme: clearButton.view.host.theme; text: "Remove Shortcut" }
+    Tooltip { theme: clearButton.view.host.theme; text: "移除快捷键" }
   }
   Row {
     anchors.right: parent.right
@@ -245,7 +245,7 @@ Item {
       font.pixelSize: shortcutRow.view.host.theme.px(12)
     }
     Text {
-      text: shortcutRow.keybinds.shortcutText(shortcutRow.keybinds.pendingKeys) + " is used by " + shortcutRow.keybinds.pendingConflict
+      text: shortcutRow.keybinds.shortcutText(shortcutRow.keybinds.pendingKeys) + " 已被 " + shortcutRow.keybinds.pendingConflict + " 使用"
       color: shortcutRow.view.textMuted
       font.family: shortcutRow.view.host.theme.textFontFamily
       font.letterSpacing: shortcutRow.view.host.theme.tracking(shortcutRow.view.host.theme.textFontFamily, shortcutRow.view.detailCaptionFontSize)

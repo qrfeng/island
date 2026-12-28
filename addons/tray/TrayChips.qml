@@ -92,7 +92,7 @@ Item {
   Text {
     visible: chips.apps.length === 0
     anchors.verticalCenter: parent.verticalCenter
-    text: "Nothing in the tray"
+    text: "托盘里没有内容"
     color: chips.center.textMuted
     font.family: chips.host.theme.textFontFamily
     font.letterSpacing: chips.host.theme.tracking(chips.host.theme.textFontFamily, chips.host.theme.size.body)

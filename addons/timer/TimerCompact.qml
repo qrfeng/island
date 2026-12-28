@@ -124,7 +124,7 @@ Item {
       }
       Text {
         anchors.verticalCenter: parent.verticalCenter
-        text: "Timer"
+        text: "计时器"
         color: compact.theme.text
         font.family: compact.theme.textFontFamily
         font.letterSpacing: compact.theme.tracking(compact.theme.textFontFamily, compact.theme.size.title3)
@@ -209,7 +209,7 @@ Item {
         radius: 14
         color: compact.theme.well
         ink: compact.theme.text
-        label: "Custom"
+        label: "自定义"
         onClicked: compact.custom(customButton)
       }
     }

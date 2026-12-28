@@ -29,17 +29,17 @@ ColumnLayout {
     : "transparent"
 
   function syncDetailText() {
-    if (calendar.syncing) return "Syncing calendars…"
-    if (calendar.status === "missing") return "No calendar configured"
-    if (calendar.status === "offline") return "Offline — couldn't reach calendars"
+    if (calendar.syncing) return "正在同步日历…"
+    if (calendar.status === "missing") return "未配置日历"
+    if (calendar.status === "offline") return "离线 — 无法连接日历"
     var count = calendar.events ? calendar.events.length : 0
-    var countText = count + " event" + (count === 1 ? "" : "s")
-    if (!calendar.fetchedAt) return "Ready · " + countText
+    var countText = count + " 个日程"
+    if (!calendar.fetchedAt) return "就绪 · " + countText
     var nowMs = calendar.host.clockDate.getTime()
     var mins = Math.floor((nowMs - calendar.fetchedAt) / 60000)
-    var when = mins < 1 ? "Updated just now"
-      : mins < 60 ? "Updated " + mins + " min ago"
-      : "Updated at " + calendar.timeText(calendar.fetchedAt)
+    var when = mins < 1 ? "刚刚更新"
+      : mins < 60 ? mins + " 分钟前更新"
+      : calendar.timeText(calendar.fetchedAt) + " 更新"
     return when + " · " + countText
   }
 
@@ -86,11 +86,11 @@ ColumnLayout {
   // ---------- Sync ----------
   SettingsGroup {
     view: page.view
-    title: "Sync"
+    title: "同步"
     SettingsRow {
       view: page.view
-      label: "Refresh interval"
-      detail: "How often your calendars sync"
+      label: "刷新间隔"
+      detail: "日历多久同步一次"
       SettingsSegmented {
         view: page.view
         minWidth: 0
@@ -106,13 +106,13 @@ ColumnLayout {
     }
     SettingsRow {
       view: page.view
-      label: "Status"
+      label: "状态"
       detail: page.syncDetailText()
       detailDot: page.syncDot
       last: true
       SettingsButton {
         view: page.view
-        label: page.calendar.syncing ? "Syncing…" : "Refresh Now"
+        label: page.calendar.syncing ? "同步中…" : "立即刷新"
         opacity: page.calendar.syncing ? 0.5 : 1
         onClicked: {
           page.view.forceActiveFocus()
@@ -125,7 +125,7 @@ ColumnLayout {
   // ---------- Calendars ----------
   SettingsGroup {
     view: page.view
-    title: "Calendars"
+    title: "日历"
     count: page.calendar.allUrls.length > 0 ? String(page.calendar.allUrls.length) : ""
     Repeater {
       model: page.calendar.allUrls
@@ -141,11 +141,11 @@ ColumnLayout {
         iconTint: isOn ? page.view.host.theme.system.red : page.view.host.theme.system.gray
         label: page.nameOf(modelData)
         keywords: page.hostOf(modelData)
-        detail: confirming ? "Its link is forgotten; you'd paste it again to get it back."
-          : !isOn ? "Off · " + page.hostOf(modelData)
+        detail: confirming ? "链接将被遗忘；要恢复需重新粘贴链接。"
+          : !isOn ? "关闭 · " + page.hostOf(modelData)
           : error !== "" ? error
-          : page.calendar.syncing && upcoming === 0 ? "Syncing…"
-          : upcoming + " upcoming event" + (upcoming === 1 ? "" : "s") + " · " + page.hostOf(modelData)
+          : page.calendar.syncing && upcoming === 0 ? "同步中…"
+          : upcoming + " 个即将到来的日程 · " + page.hostOf(modelData)
         detailDot: confirming || !isOn ? "transparent"
           : error !== "" ? page.view.host.theme.system.red
           : page.view.host.theme.system.green
@@ -154,13 +154,13 @@ ColumnLayout {
           SettingsButton {
             visible: calRow.confirming
             view: page.view
-            label: "Cancel"
+            label: "取消"
             onClicked: calRow.confirming = false
           }
           SettingsButton {
             view: page.view
             primary: calRow.confirming
-            label: calRow.confirming ? "Remove" : "Remove…"
+            label: calRow.confirming ? "移除" : "移除…"
             onClicked: calRow.confirming ? page.calendar.removeUrl(calRow.modelData) : calRow.confirming = true
           }
           SettingsSwitch {
@@ -175,12 +175,12 @@ ColumnLayout {
     }
     SettingsRow {
       view: page.view
-      label: page.calendar.allUrls.length === 0 ? "No calendars yet" : "Add a calendar"
-      detail: "From Google Calendar, Outlook, or any ICS link"
+      label: page.calendar.allUrls.length === 0 ? "还没有日历" : "添加日历"
+      detail: "来自 Google 日历、Outlook 或任意 ICS 链接"
       last: true
       SettingsButton {
         view: page.view
-        label: page.adding ? "Cancel" : "Add Calendar…"
+        label: page.adding ? "取消" : "添加日历…"
         onClicked: {
           page.addError = ""
           page.adding = !page.adding
@@ -193,16 +193,16 @@ ColumnLayout {
     visible: page.adding
     searchable: page.adding
     view: page.view
-    title: "New calendar"
+    title: "新建日历"
     SettingsRow {
       view: page.view
       icon: "󰊭"
       iconTint: page.view.host.theme.system.blue
-      label: "Google Calendar"
-      detail: "Your calendar → Integrate calendar → Secret address in iCal format"
+      label: "Google 日历"
+      detail: "日历 → 集成日历 → iCal 格式的私密地址"
       SettingsButton {
         view: page.view
-        label: "Open Settings"
+        label: "打开设置"
         onClicked: page.calendar.openMeeting("https://calendar.google.com/calendar/u/0/r/settings/calendar/")
       }
     }
@@ -211,17 +211,17 @@ ColumnLayout {
       icon: "󰴢"
       iconTint: page.view.host.theme.system.indigo
       label: "Outlook"
-      detail: "A calendar → Publish → ICS link"
+      detail: "日历 → 发布 → ICS 链接"
       SettingsButton {
         view: page.view
-        label: "Open Settings"
+        label: "打开设置"
         onClicked: page.calendar.openMeeting("https://outlook.live.com/calendar/0/options/calendar/SharedCalendars")
       }
     }
     SettingsRow {
       view: page.view
-      label: "Calendar link"
-      detail: page.addError !== "" ? page.addError : "Paste the link you copied"
+      label: "日历链接"
+      detail: page.addError !== "" ? page.addError : "粘贴你复制的链接"
       detailDot: page.addError !== "" ? page.view.host.theme.system.red : "transparent"
       last: true
       Row {
@@ -237,7 +237,7 @@ ColumnLayout {
         SettingsButton {
           view: page.view
           primary: page.newUrl !== ""
-          label: "Add"
+          label: "添加"
           onClicked: {
             page.view.forceActiveFocus()
             if (page.adding) page.addLink(page.newUrl)
@@ -250,11 +250,11 @@ ColumnLayout {
   // ---------- Show ----------
   SettingsGroup {
     view: page.view
-    title: "Show"
+    title: "显示"
     SettingsRow {
       view: page.view
-      label: "All-day events"
-      detail: "Birthdays, holidays and other day-long events"
+      label: "全天日程"
+      detail: "生日、节日和其他全天日程"
       SettingsSwitch {
         view: page.view
         checked: page.calendar.showAllDay
@@ -263,8 +263,8 @@ ColumnLayout {
     }
     SettingsRow {
       view: page.view
-      label: "Declined events"
-      detail: "Ones you said no to in Google Calendar"
+      label: "已拒绝的日程"
+      detail: "你在 Google 日历里拒绝过的日程"
       SettingsSwitch {
         view: page.view
         checked: page.calendar.showDeclined
@@ -273,14 +273,14 @@ ColumnLayout {
     }
     SettingsRow {
       view: page.view
-      label: "Event alert"
-      detail: "When the pill shows before an event starts"
+      label: "日程提醒"
+      detail: "日程开始前多久显示胶囊"
       last: true
       SettingsSegmented {
         view: page.view
         minWidth: 0
         options: [
-          { label: "Off", value: 0 },
+          { label: "关闭", value: 0 },
           { label: "5m", value: 5 },
           { label: "10m", value: 10 },
           { label: "15m", value: 15 }

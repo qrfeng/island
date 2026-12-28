@@ -22,7 +22,7 @@ Item {
   property bool editing: false
   property bool dragged: false
   property real cornerRadius: center.cardRadius
-  property string tip: "Remove"
+  property string tip: "移除"
   default property alias content: holder.data
   // Over the drag area and the − (a second button on a card).
   property alias overlay: top.data

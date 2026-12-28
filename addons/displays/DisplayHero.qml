@@ -151,7 +151,7 @@ Rectangle {
         Text {
           anchors.horizontalCenter: parent.horizontalCenter
           // "27-inch · 2560 × 1440 · 360 Hz".
-          text: screen.modelData.disabled ? "Off"
+          text: screen.modelData.disabled ? "关闭"
             : [screen.inches > 0 ? Math.round(screen.inches) + "-inch" : "",
                screen.turned ? screen.modelData.height + " × " + screen.modelData.width
                              : screen.modelData.width + " × " + screen.modelData.height,

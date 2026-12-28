@@ -482,7 +482,7 @@ Item {
     height: controlCenter.editMode ? 20 : controlsSurface.padding
     x: (views.width - width) / 2
     y: controlCenter.editMode ? slotY : views.height - height
-    tip: "Drag to resize"
+    tip: "拖动调整大小"
     // Outside edit mode, start from the island's actual height when content is
     // shorter than the saved cap so dragging up shrinks the island immediately.
     value: controlCenter.editMode ? views.barHeight : Math.max(260, Math.min(views.barHeight, Math.round(controlsSurface.islandHeight)))
@@ -506,7 +506,7 @@ Item {
     opacity: controlsSurface.opacity
     x: (views.width - width) / 2
     y: views.height - height
-    tip: "Drag to show more to add"
+    tip: "拖动显示更多"
     value: controlCenter.editPanelHeight
     least: ZoneModel.minEditPanelHeight
     most: controlCenter.editPanelRoom
@@ -527,7 +527,7 @@ Item {
       required property int modelData
       horizontal: true
       side: modelData
-      tip: "Drag to resize width"
+      tip: "拖动调整宽度"
       x: side < 0 ? 0 : views.width - width
       y: (views.height - height) / 2
       visible: controlsSurface.active

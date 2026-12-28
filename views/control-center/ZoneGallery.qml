@@ -74,11 +74,11 @@ ColumnLayout {
             adding: true
             shown: gallery.board.draggedId !== choice.modelData
             cornerRadius: gallery.center.cardRadius
-            tip: "Add " + choice.title
+            tip: "添加 " + choice.title
             onClicked: gallery.zones.add(choice.modelData)
           }
         }
-        Tooltip { theme: gallery.center.host.theme; text: "Drag to a column, or add " + choice.title }
+        Tooltip { theme: gallery.center.host.theme; text: "拖到某一列，或添加 " + choice.title }
       }
     }
   }
@@ -88,7 +88,7 @@ ColumnLayout {
     Layout.topMargin: 8
     Layout.bottomMargin: 8
     horizontalAlignment: Text.AlignHCenter
-    text: "All zones have been added"
+    text: "所有区域都已添加"
     color: gallery.center.textMuted
     font.family: gallery.center.host.theme.textFontFamily
     font.letterSpacing: gallery.center.host.theme.tracking(gallery.center.host.theme.textFontFamily, gallery.center.host.theme.size.body)

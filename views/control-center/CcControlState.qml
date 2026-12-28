@@ -55,7 +55,7 @@ Item {
   // Sliders: the level (0 to 1) and how it reads.
   readonly property real value: isSound ? controls.muted ? 0 : controls.volume
     : controlKey === "microphone" ? controls.microphoneVolume : controls.brightness / 100
-  readonly property string detail: !available ? "Unavailable"
+  readonly property string detail: !available ? "不可用"
     : isSound ? controls.muted ? "Muted" : Math.round(controls.volume * 100) + "%"
     : controlKey === "microphone" ? controls.microphoneMuted ? "Muted" : Math.round(controls.microphoneVolume * 100) + "%"
     : controls.brightness + "%"

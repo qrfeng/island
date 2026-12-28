@@ -654,7 +654,7 @@ ColumnLayout {
             anchors.verticalCenter: parent.verticalCenter
             Text {
               width: parent.width
-              text: speed.phase === "down" ? "Measuring download…" : speed.phase === "up" ? "Measuring upload…" : "Speed Test"
+              text: speed.phase === "down" ? "正在测下载…" : speed.phase === "up" ? "正在测上传…" : "测速"
               elide: Text.ElideRight
               color: wf.text
               font.family: wf.host.theme.textFontFamily
@@ -696,7 +696,7 @@ ColumnLayout {
             Text {
               id: speedActionLabel
               anchors.centerIn: parent
-              text: speed.running ? "Cancel" : speed.done || speed.error !== "" ? "Run Again" : "Start"
+              text: speed.running ? "取消" : speed.done || speed.error !== "" ? "重新测试" : "开始"
               color: wf.text
               font.family: wf.host.theme.textFontFamily
               font.letterSpacing: wf.host.theme.tracking(wf.host.theme.textFontFamily, wf.host.theme.px(12))
@@ -726,8 +726,8 @@ ColumnLayout {
             spacing: 56
             Repeater {
               model: [
-                { label: "Download", mbps: speed.download, live: speed.phase === "down" },
-                { label: "Upload", mbps: speed.upload, live: speed.phase === "up" }
+                { label: "下载", mbps: speed.download, live: speed.phase === "down" },
+                { label: "上传", mbps: speed.upload, live: speed.phase === "up" }
               ]
               delegate: Column {
                 id: dial

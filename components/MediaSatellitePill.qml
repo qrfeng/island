@@ -122,7 +122,7 @@ Rectangle {
     }
 
     Text {
-      text: satellite.track !== "" ? (satellite.artist ? satellite.track + " · " + satellite.artist : satellite.track) : "Now Playing"
+      text: satellite.track !== "" ? (satellite.artist ? satellite.track + " · " + satellite.artist : satellite.track) : "正在播放"
       color: satellite.host.theme.withAlpha(satellite.host.theme.text, 0.95)
       font.family: satellite.host.theme.textFontFamily
       font.pixelSize: satellite.host.theme.size.subheadline

@@ -191,7 +191,7 @@ Item {
         editing: zone.editing
         dragged: zone.draggedId === modelData.id
         cornerRadius: zone.xs ? zone.chipSize / 2 : zone.compact ? Math.min(zone.center.cardRadius, zone.chipSize / 2) : zone.center.cardRadius
-        tip: "Unpin " + modelData.name
+        tip: "取消固定 " + modelData.name
         onDragBegan: function(grabX, grabY) { zone.beginDrag(modelData.id, false, width, height, grabX, grabY) }
         onDragMoved: function(source, x, y) { zone.moveDrag(source, x, y) }
         onDragEnded: function(source, x, y) { zone.moveDrag(source, x, y); zone.finishDrag() }
@@ -233,7 +233,7 @@ Item {
     Text {
       width: parent.width
       horizontalAlignment: Text.AlignHCenter
-      text: zone.editing ? "Drag a plugin here" : zone.addon.pinnedIds.length && zone.addon.loading ? "Loading…" : "No plugins pinned"
+      text: zone.editing ? "把插件拖到这里" : zone.addon.pinnedIds.length && zone.addon.loading ? "加载中…" : "没有固定插件"
       color: zone.center.textMuted
       font.family: zone.center.host.theme.textFontFamily
       font.letterSpacing: zone.center.host.theme.tracking(zone.center.host.theme.textFontFamily, zone.center.host.theme.size.callout)
@@ -247,7 +247,7 @@ Item {
     anchors.fill: parent
     horizontalAlignment: Text.AlignHCenter
     verticalAlignment: Text.AlignVCenter
-    text: zone.editing ? "Drag a plugin here" : zone.emptyText
+    text: zone.editing ? "把插件拖到这里" : zone.emptyText
     color: zone.center.textMuted
     font.family: zone.center.host.theme.textFontFamily
     font.letterSpacing: zone.center.host.theme.tracking(zone.center.host.theme.textFontFamily, zone.center.host.theme.size.callout)

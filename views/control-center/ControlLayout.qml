@@ -310,7 +310,7 @@ ColumnLayout {
             glyph: vertical ? "↔" : "↕"
             shown: layout.center.editMode && !controlCard.dragged && controlCard.shown && layout.normal && layout.controls.canBeVertical(controlCard.modelData)
             cornerRadius: controlCard.cornerRadius
-            tip: vertical ? "Horizontal Slider" : "Vertical Slider"
+            tip: vertical ? "横向滑块" : "纵向滑块"
             onClicked: {
               layout.flipping = true
               flipTimer.restart()

@@ -39,7 +39,7 @@ IslandPill {
     anchors.right: parent.right
     anchors.rightMargin: 16
     anchors.verticalCenter: parent.verticalCenter
-    text: pill.recorder.recording ? pill.recorder.timeText(pill.recorder.elapsed) : "Saving…"
+    text: pill.recorder.recording ? pill.recorder.timeText(pill.recorder.elapsed) : "保存中…"
     color: pill.ink
     font.family: pill.host.theme.textFontFamily
     font.pixelSize: pill.host.theme.size.body

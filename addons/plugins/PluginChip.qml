@@ -77,6 +77,6 @@ Rectangle {
   Tooltip {
     enabled: chip.round
     theme: chip.center.host.theme
-    text: chip.entry.name + (chip.entry.enabled ? "" : " (off)")
+    text: chip.entry.name + (chip.entry.enabled ? "" : "（已关闭）")
   }
 }

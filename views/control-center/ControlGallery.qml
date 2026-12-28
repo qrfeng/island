@@ -15,20 +15,13 @@ ColumnLayout {
   readonly property var controls: cc.controls
   readonly property var layout: panel.layout
   readonly property var sections: [
-<<<<<<< HEAD
     { title: "网络", keys: ["wifi", "bluetooth"] },
     { title: "专注与系统", keys: ["focus", "microphoneMute", "night", "awake", "screensaver", "screenshot", "screenrecord", "dictate", "reminder", "game", "power", "keyboard"] },
     { title: "声音与显示", keys: ["sound", "microphone", "display"] },
-    { title: "小组件", keys: gallery.cc.host.addons.tiles.map(function(tile) { return tile.key }) }
-=======
-    { title: "Connectivity", keys: ["wifi", "bluetooth"] },
-    { title: "Focus & System", keys: ["focus", "microphoneMute", "night", "awake", "screensaver", "screenshot", "screenrecord", "dictate", "reminder", "game", "power", "keyboard"] },
-    { title: "Sound & Display", keys: ["sound", "microphone", "display"] },
     // Plugins' tiles are in the panel's Plugins section (see PluginGallery),
     // which also pins them to the Plugins zone.
-    { title: "Addons", keys: cc.host.addons.tiles.map(function(tile) { return tile.key })
+    { title: "小组件", keys: cc.host.addons.tiles.map(function(tile) { return tile.key })
         .filter(function(key) { return !gallery.controls.isPluginTile(key) }) }
->>>>>>> origin/main
   ]
   readonly property bool hasResults: {
     for (var i = 0; i < sections.length; i++)
@@ -54,21 +47,8 @@ ColumnLayout {
       Layout.fillWidth: true
       spacing: 4
       Text {
-<<<<<<< HEAD
-        text: "添加控件"
-        color: gallery.cc.text
-        font.family: gallery.cc.host.theme.textFontFamily
-        font.letterSpacing: gallery.cc.host.theme.tracking(gallery.cc.host.theme.textFontFamily, gallery.cc.host.theme.px(13))
-        font.pixelSize: gallery.cc.host.theme.px(13)
-        font.weight: Font.DemiBold
-      }
-      Item { Layout.fillWidth: true }
-      Text {
-        text: gallery.layout.removeDropActive ? "Release to remove" : "Drag in or click +"
-=======
         Layout.leftMargin: 6
         text: section.modelData.title
->>>>>>> origin/main
         color: gallery.cc.textMuted
         font.family: gallery.cc.host.theme.textFontFamily
         font.letterSpacing: gallery.cc.host.theme.tracking(gallery.cc.host.theme.textFontFamily, gallery.cc.host.theme.size.callout)
@@ -100,74 +80,6 @@ ColumnLayout {
               property bool galleryPreview: true
               sourceComponent: gallery.cc.controlComponent(choice.modelData)
             }
-<<<<<<< HEAD
-            GridLayout {
-              Layout.fillWidth: true
-              columns: 2
-              columnSpacing: 0
-              rowSpacing: 0
-              Repeater {
-                model: section.keys
-                delegate: Item {
-                  id: choice
-                  required property string modelData
-                  readonly property bool wide: gallery.controls.controlWide(modelData)
-                  Layout.fillWidth: true
-                  Layout.preferredWidth: 1
-                  Layout.columnSpan: wide ? 2 : 1
-                  Layout.preferredHeight: (wide ? gallery.cc.sectionHeight : gallery.cc.tileHeight) + 8
-                  scale: addMouse.pressed ? 0.98 : 1
-                  Behavior on scale { MotionAnimation { theme: gallery.cc.host.theme; pace: addMouse.pressed ? "press" : "standard" } }
-                  Loader {
-                    anchors.fill: parent
-                    anchors.margins: 4
-                    enabled: false
-                    property var center: gallery.cc
-                    property string controlKey: choice.modelData
-                    property bool galleryPreview: true
-                    sourceComponent: gallery.cc.controlComponent(choice.modelData)
-                  }
-                  MouseArea {
-                    id: addMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                    preventStealing: true
-                    property real pressX: 0
-                    property real pressY: 0
-                    onPressed: function(mouse) { pressX = mouse.x; pressY = mouse.y }
-                    onPositionChanged: function(mouse) {
-                      if (!pressed) return
-                      if (gallery.layout.draggedKey === "" && Math.pow(mouse.x - pressX, 2) + Math.pow(mouse.y - pressY, 2) < 36) return
-                      if (gallery.layout.draggedKey === "")
-                        gallery.layout.beginDrag(choice.modelData, true, choice.width - 8, choice.height - 8)
-                      gallery.layout.moveDrag(addMouse, mouse.x, mouse.y)
-                    }
-                    onReleased: function(mouse) {
-                      if (gallery.layout.dragFromGallery && gallery.layout.draggedKey === choice.modelData) {
-                        gallery.layout.moveDrag(addMouse, mouse.x, mouse.y)
-                        gallery.layout.finishDrag()
-                      }
-                    }
-                    onCanceled: gallery.layout.endDrag()
-                  }
-                  // The card's +, on its corner (inside the Loader's margins).
-                  Item {
-                    anchors.fill: parent
-                    anchors.margins: 4
-                    CcEditBadge {
-                      center: gallery.cc
-                      adding: true
-                      shown: gallery.layout.draggedKey !== choice.modelData
-                      cornerRadius: gallery.cc.cardRadius
-                      tip: "Add " + gallery.controls.controlTitle(choice.modelData)
-                      onClicked: gallery.controls.setShown(choice.modelData, true)
-                    }
-                  }
-                  Tooltip { theme: gallery.cc.host.theme;
-                    text: "拖拽添加 " + gallery.controls.controlTitle(choice.modelData)
-                  }
-=======
             MouseArea {
               id: addMouse
               anchors.fill: parent
@@ -188,7 +100,6 @@ ColumnLayout {
                 if (gallery.layout && gallery.layout.dragFromGallery && gallery.layout.draggedKey === choice.modelData) {
                   gallery.layout.moveDrag(addMouse, mouse.x, mouse.y)
                   gallery.layout.finishDrag()
->>>>>>> origin/main
                 }
               }
               onCanceled: if (gallery.layout) gallery.layout.endDrag()
@@ -202,30 +113,15 @@ ColumnLayout {
                 adding: true
                 shown: !gallery.layout || gallery.layout.draggedKey !== choice.modelData
                 cornerRadius: gallery.cc.cardRadius
-                tip: "Add " + gallery.controls.controlTitle(choice.modelData)
+                tip: "添加 " + gallery.controls.controlTitle(choice.modelData)
                 onClicked: gallery.controls.setShown(choice.modelData, true)
               }
             }
             Tooltip { theme: gallery.cc.host.theme;
-              text: (gallery.layout ? "Drag to Add " : "Add ") + gallery.controls.controlTitle(choice.modelData)
+              text: (gallery.layout ? "拖动添加 " : "添加 ") + gallery.controls.controlTitle(choice.modelData)
             }
           }
         }
-<<<<<<< HEAD
-        Text {
-          visible: !gallery.hasResults
-          Layout.fillWidth: true
-          Layout.topMargin: 24
-          Layout.bottomMargin: 24
-          horizontalAlignment: Text.AlignHCenter
-          text: "控件已全部添加"
-          color: gallery.cc.textMuted
-          font.family: gallery.cc.host.theme.textFontFamily
-          font.letterSpacing: gallery.cc.host.theme.tracking(gallery.cc.host.theme.textFontFamily, gallery.cc.host.theme.px(13))
-          font.pixelSize: gallery.cc.host.theme.px(13)
-        }
-=======
->>>>>>> origin/main
       }
     }
   }
@@ -235,7 +131,7 @@ ColumnLayout {
     Layout.topMargin: 8
     Layout.bottomMargin: 8
     horizontalAlignment: Text.AlignHCenter
-    text: "All controls have been added"
+    text: "所有控件都已添加"
     color: gallery.cc.textMuted
     font.family: gallery.cc.host.theme.textFontFamily
     font.letterSpacing: gallery.cc.host.theme.tracking(gallery.cc.host.theme.textFontFamily, gallery.cc.host.theme.size.body)

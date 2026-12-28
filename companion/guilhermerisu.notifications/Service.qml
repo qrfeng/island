@@ -147,7 +147,7 @@ Item {
         out.push({ key: key, originalId: row.originalId, timestamp: Math.round(row.ts * 1000), app: row.app, appIcon: row.appIcon,
                    image: row.image, glyph: row.glyph, summary: row.summary, body: row.bodyLine, urgency: row.urgency,
                    group: row.groupKey, stack: decks[d].rows.length,
-                   actions: core.deedsFor(key).map(function(deed) { return { label: deed.kind === "code" ? "Copy code" : deed.label } }),
+                   actions: core.deedsFor(key).map(function(deed) { return { label: deed.kind === "code" ? "复制代码" : deed.label } }),
                    duration: row.duration })
       }
     return out

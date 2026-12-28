@@ -171,14 +171,14 @@ AddonZone {
             anchors.right: allFigure.left
             anchors.rightMargin: 8
             height: parent.height
-            text: "Daily average"
+            text: "日均"
             color: zone.center.textMuted
           }
           Label {
             id: allFigure
             anchors.right: parent.right
             height: parent.height
-            text: zone.agents.record ? zone.agents.tokens(zone.agents.averageTokens) + " tokens" : "—"
+            text: zone.agents.record ? zone.agents.tokens(zone.agents.averageTokens) + " token" : "—"
             font.weight: Font.Medium
           }
         }
@@ -186,7 +186,7 @@ AddonZone {
           Layout.fillWidth: true
           Layout.preferredHeight: 18
           visible: zone.agents.providerId !== "all"
-          title: "Session"
+          title: "当前会话"
           titleWidth: 0
           limit: zone.agents.sessionLimit
           resetText: zone.agents.shortCountdown(zone.agents.sessionLimit && zone.agents.sessionLimit.resetsAt)
@@ -244,7 +244,7 @@ AddonZone {
       Meter {
         Layout.fillWidth: true
         Layout.preferredHeight: 16
-        title: "Session"
+        title: "当前会话"
         limit: zone.agents.sessionLimit
         resetText: smallBody.sessionReset
         reserveReset: smallBody.anyReset
@@ -252,7 +252,7 @@ AddonZone {
       Meter {
         Layout.fillWidth: true
         Layout.preferredHeight: 16
-        title: "Weekly"
+        title: "每周"
         limit: zone.agents.weeklyLimit
         resetText: smallBody.weeklyReset
         reserveReset: smallBody.anyReset
@@ -262,13 +262,13 @@ AddonZone {
         Layout.preferredHeight: 16
         Label {
           height: parent.height
-          text: "Daily average"
+          text: "日均"
           color: zone.center.textMuted
         }
         Label {
           anchors.right: parent.right
           height: parent.height
-          text: zone.agents.record ? zone.agents.tokens(zone.agents.averageTokens) + " tokens" : "—"
+          text: zone.agents.record ? zone.agents.tokens(zone.agents.averageTokens) + " token" : "—"
           font.weight: Font.Medium
         }
       }

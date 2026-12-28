@@ -86,7 +86,7 @@ Item {
         Layout.fillWidth: true
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.WordWrap
-        text: "Are you sure you want to quit “" + (sheet.shownRow ? sheet.shownRow.name : "") + "”?"
+        text: "确定要退出“" + (sheet.shownRow ? sheet.shownRow.name : "") + "”？"
         color: sheet.view.text
         font.family: sheet.view.host.theme.textFontFamily
         font.letterSpacing: sheet.view.host.theme.tracking(sheet.view.host.theme.textFontFamily, sheet.view.detailFontSize)
@@ -98,7 +98,7 @@ Item {
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.WordWrap
         text: sheet.shownRow && sheet.shownRow.children > 0
-          ? "Its " + (sheet.shownRow.children + 1) + " processes will be asked to end. Force Quit ends them at once, losing unsaved work."
+          ? "它的 " + (sheet.shownRow.children + 1) + " 个进程将被要求结束。强制退出会立即结束它们，未保存内容将丢失。"
           : "强制退出会立即结束进程，未保存内容将丢失"
         color: sheet.view.textMuted
         font.family: sheet.view.host.theme.textFontFamily

@@ -172,11 +172,11 @@ ColumnLayout {
             adding: true
             shown: gallery.draggedId !== card.modelData.id
             cornerRadius: gallery.cc.cardRadius
-            tip: (gallery.canGrid(card.modelData.id) ? "Add " : "Pin ") + card.modelData.name
+            tip: (gallery.canGrid(card.modelData.id) ? "添加 " : "固定 ") + card.modelData.name
             onClicked: gallery.add(card.modelData.id)
           }
         }
-        Tooltip { theme: gallery.cc.host.theme; text: "Drag to Controls or Plugins, or " + (gallery.canGrid(card.modelData.id) ? "add " : "pin ") + card.modelData.name }
+        Tooltip { theme: gallery.cc.host.theme; text: "拖到「控制」或「插件」，或" + (gallery.canGrid(card.modelData.id) ? "添加 " : "固定 ") + card.modelData.name }
       }
     }
   }
@@ -186,7 +186,7 @@ ColumnLayout {
     Layout.topMargin: 8
     Layout.bottomMargin: 8
     horizontalAlignment: Text.AlignHCenter
-    text: !gallery.addon ? "Turn on the Plugins addon to add plugins"
+    text: !gallery.addon ? "启用 Plugins 插件后才能添加插件"
       : gallery.addon.all.length ? "All plugins have been added"
       : gallery.addon.loading ? "Loading…" : "No plugins added"
     color: gallery.cc.textMuted

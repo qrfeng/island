@@ -562,7 +562,7 @@ ColumnLayout {
           anchors.left: parent.left
           anchors.leftMargin: 8
           anchors.verticalCenter: parent.verticalCenter
-          text: "Bluetooth Settings…"
+          text: "蓝牙设置…"
           color: bt.text
           font.family: bt.host.theme.textFontFamily
           font.letterSpacing: bt.host.theme.tracking(bt.host.theme.textFontFamily, bt.host.theme.size.title3)

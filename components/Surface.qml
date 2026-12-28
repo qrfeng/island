@@ -47,15 +47,9 @@ Item {
   readonly property real islandWidth: fixedWidth > 0 ? fixedWidth : implicitWidth + 2 * padding
   readonly property real islandHeight: Math.min(implicitHeight + 2 * padding, maxHeight)
 
-  // The island's width animates while it opens and closes. Anchoring left+right
-  // here made every surface track that animation frame by frame, and since QML
-  // polishes hidden items too, one open re-laid out all thirteen views (what
-  // made opening feel heavy). Size to the settled width instead: the island
-  // clips the content and the reveal fade covers the difference.
-  anchors.left: parent ? parent.left : undefined
+  anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
   anchors.top: parent ? parent.top : undefined
-  anchors.margins: padding
-  width: Math.max(0, islandWidth - 2 * padding)
+  anchors.topMargin: padding
   implicitWidth: view ? view.implicitWidth : 0
   // Its final width from the first frame, centred in the island and cropped
   // by it while it morphs, so the view lays out once, not on every frame of

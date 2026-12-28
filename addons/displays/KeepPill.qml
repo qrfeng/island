@@ -62,7 +62,7 @@ Item {
         spacing: 0
         Text {
           width: parent.width
-          text: "Keep these display settings?"
+          text: "保留这些显示设置？"
           elide: Text.ElideRight
           color: pill.theme.text
           font.family: pill.theme.textFontFamily

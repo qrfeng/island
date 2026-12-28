@@ -232,7 +232,7 @@ Item {
           anchors.verticalCenter: parent.verticalCenter
         }
         Text {
-          text: !netItem.online ? "Offline" : netItem.net[0].name || (netItem.wired ? "Ethernet" : "Wi-Fi")
+          text: !netItem.online ? "离线" : netItem.net[0].name || (netItem.wired ? "以太网" : "Wi-Fi")
           color: glanceBar.host.theme.withAlpha(glanceBar.host.theme.text, 0.8)
           font.family: glanceBar.host.theme.textFontFamily
           font.pixelSize: glanceBar.host.theme.size.subheadline
@@ -362,7 +362,7 @@ Item {
         }
 
         Text {
-          text: mediaItem.track !== "" ? (mediaItem.artist ? mediaItem.track + " · " + mediaItem.artist : mediaItem.track) : "Player"
+          text: mediaItem.track !== "" ? (mediaItem.artist ? mediaItem.track + " · " + mediaItem.artist : mediaItem.track) : "播放器"
           color: mediaItem.track !== "" ? glanceBar.host.theme.withAlpha(glanceBar.host.theme.text, 0.9) : glanceBar.host.theme.withAlpha(glanceBar.host.theme.text, 0.45)
           font.family: glanceBar.host.theme.textFontFamily
           font.pixelSize: glanceBar.host.theme.size.subheadline
@@ -406,7 +406,7 @@ Item {
           anchors.verticalCenter: parent.verticalCenter
         }
         Text {
-          text: glanceBar.host.muted ? "Muted" : Math.round(glanceBar.host.volume * 100) + "%"
+          text: glanceBar.host.muted ? "已静音" : Math.round(glanceBar.host.volume * 100) + "%"
           color: glanceBar.host.theme.withAlpha(glanceBar.host.theme.text, 0.8)
           font.family: glanceBar.host.theme.textFontFamily
           font.pixelSize: glanceBar.host.theme.size.subheadline

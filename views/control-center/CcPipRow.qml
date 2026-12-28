@@ -68,7 +68,7 @@ Item {
   Text {
     anchors.centerIn: parent
     visible: row.center.editMode && row.keys.length === 0
-    text: "Drag a control here"
+    text: "把控件拖到这里"
     color: row.center.textMuted
     font.family: row.center.host.theme.textFontFamily
     font.letterSpacing: row.center.host.theme.tracking(row.center.host.theme.textFontFamily, row.center.host.theme.size.body)

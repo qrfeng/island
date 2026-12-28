@@ -17,13 +17,13 @@ ColumnLayout {
 
   SettingsGroup {
     view: page.view
-    title: "Island"
+    title: "岛"
     SettingsRow {
       view: page.view
       icon: "󰌢"
       iconTint: page.system.indigo
-      label: "Notch style"
-      detail: "Joins the island to the top edge, like a MacBook notch"
+      label: "刘海样式"
+      detail: "贴住顶部边缘，形似 MacBook 刘海"
       SettingsSwitch {
         view: page.view
         checked: page.settings.notch
@@ -34,8 +34,8 @@ ColumnLayout {
       view: page.view
       icon: "󰞕"
       iconTint: page.system.indigo
-      label: "Distance from top"
-      detail: "Pixels between the top edge and the island"
+      label: "距顶部距离"
+      detail: "屏幕顶部边缘与岛之间的像素"
       keywords: "gap offset margin position"
       // The notch keeps the island flush with the edge.
       visible: !page.settings.notch
@@ -54,8 +54,8 @@ ColumnLayout {
       view: page.view
       icon: "󰄮"
       iconTint: page.system.gray
-      label: "Outline"
-      detail: "Draws a thin light border around the idle island"
+      label: "描边"
+      detail: "给空闲的岛描一圈细亮边"
       keywords: "border"
       SettingsSwitch {
         view: page.view
@@ -67,16 +67,16 @@ ColumnLayout {
       view: page.view
       icon: "󰃟"
       iconTint: page.system.gray
-      label: "Appearance"
-      detail: "Classic black, light, or your Omarchy theme's background"
+      label: "外观"
+      detail: "经典黑、浅色，或使用 Omarchy 主题背景"
       keywords: "theme background dark light mode colour color"
       last: true
       SettingsSegmented {
         view: page.view
         options: [
-          { label: "Dark", value: "dark" },
-          { label: "Light", value: "light" },
-          { label: "Theme", value: "theme" }
+          { label: "深色", value: "dark" },
+          { label: "浅色", value: "light" },
+          { label: "主题", value: "theme" }
         ]
         value: page.view.host.theme.appearanceMode
         onPicked: function(v) {
@@ -89,13 +89,13 @@ ColumnLayout {
 
   SettingsGroup {
     view: page.view
-    title: "Liquid Glass"
+    title: "液态玻璃"
     SettingsRow {
       view: page.view
       icon: "󰂵"
       iconTint: page.system.cyan
-      label: "Liquid Glass"
-      detail: "Translucent optical glass with live Hyprland blur, works with Dark, Light, and Theme"
+      label: "液态玻璃"
+      detail: "半透明光学玻璃，带实时 Hyprland 模糊，支持深色、浅色和主题"
       keywords: "glass frost blur translucent tahoe liquid"
       last: !page.settings.liquidGlass
       SettingsSwitch {
@@ -110,14 +110,14 @@ ColumnLayout {
       searchable: !!page.settings.liquidGlass
       icon: "󰌶"
       iconTint: page.system.blue
-      label: "Glass effect"
-      detail: "Dynamic tracks the pointer with a specular rim; Static keeps fixed optical lighting for lower GPU usage"
+      label: "玻璃效果"
+      detail: "动态：随指针移动并带高光边；静态：固定光学光照，GPU 占用更低"
       keywords: "glass dynamic static reactive specular pointer gpu"
       SettingsSegmented {
         view: page.view
         options: [
-          { label: "Dynamic", value: "dynamic" },
-          { label: "Static", value: "static" }
+          { label: "动态", value: "dynamic" },
+          { label: "静态", value: "static" }
         ]
         value: page.view.host.settingsStore.glassStyle
         onPicked: function(v) { page.settings.glassStyle = v }
@@ -129,15 +129,15 @@ ColumnLayout {
       searchable: !!page.settings.liquidGlass
       icon: "󰌁"
       iconTint: page.system.cyan
-      label: "Glass clarity"
-      detail: "How much blurred desktop shows through the glass surface"
+      label: "玻璃通透度"
+      detail: "透过玻璃表面能看到多少模糊桌面"
       keywords: "glass opacity transparency clear frost tint"
       SettingsSegmented {
         view: page.view
         options: [
-          { label: "Clear", value: 0.22 },
-          { label: "Balanced", value: 0.38 },
-          { label: "Frosted", value: 0.58 }
+          { label: "通透", value: 0.22 },
+          { label: "均衡", value: 0.38 },
+          { label: "磨砂", value: 0.58 }
         ]
         value: page.view.host.settingsStore.glassOpacity
         onPicked: function(v) { page.settings.glassOpacity = v }
@@ -149,16 +149,16 @@ ColumnLayout {
       searchable: !!page.settings.liquidGlass
       icon: "󰔎"
       iconTint: page.system.indigo
-      label: "Refraction"
-      detail: "Strength of curved-edge highlights, inner lensing, and chromatic rim"
+      label: "折射"
+      detail: "曲面边缘高光、内部透镜和色散边的强度"
       keywords: "glass refraction specular highlight intensity bevel prism"
       last: true
       SettingsSegmented {
         view: page.view
         options: [
-          { label: "Subtle", value: 0.45 },
-          { label: "Medium", value: 0.75 },
-          { label: "Vivid", value: 1.0 }
+          { label: "轻微", value: 0.45 },
+          { label: "适中", value: 0.75 },
+          { label: "鲜明", value: 1.0 }
         ]
         value: page.view.host.settingsStore.glassIntensity
         onPicked: function(v) { page.settings.glassIntensity = v }
@@ -168,21 +168,21 @@ ColumnLayout {
 
   SettingsGroup {
     view: page.view
-    title: "Hover"
+    title: "悬停"
     SettingsRow {
       view: page.view
       icon: "󰁌"
       iconTint: page.system.blue
-      label: "Hover style"
-      detail: "What appears when the pointer rests on the idle island"
+      label: "悬停样式"
+      detail: "指针停在空闲岛上时显示什么"
       keywords: "glance capsules expand"
       last: true
       SettingsPopUp {
         view: page.view
         options: [
-          { label: "󰁌  Expand into Glance", short: "Glance", value: "expand" },
-          { label: "󰂚  Capsules on both sides", short: "Capsules", value: "capsules" },
-          { label: "󰅖  Nothing", short: "Nothing", value: "none" }
+          { label: "󰁌  展开为速览", short: "速览", value: "expand" },
+          { label: "󰂚  两侧胶囊", short: "胶囊", value: "capsules" },
+          { label: "󰅖  不显示", short: "无", value: "none" }
         ]
         value: page.hoverStyle
         onPicked: function(v) { page.settings.hoverStyle = v }
@@ -193,25 +193,25 @@ ColumnLayout {
   SettingsGroup {
     id: glanceGroup
     view: page.view
-    title: "Glance"
+    title: "速览"
     visible: page.hoverStyle === "expand"
     searchable: page.hoverStyle === "expand"
 
     readonly property var kinds: ({
-      workspace: { label: "Workspace", icon: "󱂬", tint: page.system.blue },
-      battery: { label: "Battery", icon: "󰁹", tint: page.system.green },
-      network: { label: "Network", icon: "󰤨", tint: page.system.cyan },
-      weather: { label: "Weather", icon: "󰖐", tint: page.system.yellow },
-      media: { label: "Now Playing", icon: "󰝚", tint: page.system.purple },
-      volume: { label: "Volume", icon: "󰕾", tint: page.system.orange },
-      none: { label: "None", icon: "󰅖", tint: page.system.gray }
+      workspace: { label: "工作区", icon: "󱂬", tint: page.system.blue },
+      battery: { label: "电池", icon: "󰁹", tint: page.system.green },
+      network: { label: "网络", icon: "󰤨", tint: page.system.cyan },
+      weather: { label: "天气", icon: "󰖐", tint: page.system.yellow },
+      media: { label: "正在播放", icon: "󰝚", tint: page.system.purple },
+      volume: { label: "音量", icon: "󰕾", tint: page.system.orange },
+      none: { label: "无", icon: "󰅖", tint: page.system.gray }
     })
     readonly property var order: ["workspace", "battery", "network", "weather", "media", "volume", "none"]
     readonly property var slots: [
-      { key: "glanceLeft1", label: "Left slot 1", detail: "The first item on the left", fallback: "workspace" },
-      { key: "glanceLeft2", label: "Left slot 2", detail: "The second item on the left", fallback: "battery" },
-      { key: "glanceRight1", label: "Right slot 1", detail: "The first item on the right", fallback: "weather" },
-      { key: "glanceRight2", label: "Right slot 2", detail: "The second item on the right", fallback: "volume" }
+      { key: "glanceLeft1", label: "左侧位 1", detail: "左侧第 1 项", fallback: "workspace" },
+      { key: "glanceLeft2", label: "左侧位 2", detail: "左侧第 2 项", fallback: "battery" },
+      { key: "glanceRight1", label: "右侧位 1", detail: "右侧第 1 项", fallback: "weather" },
+      { key: "glanceRight2", label: "右侧位 2", detail: "右侧第 2 项", fallback: "volume" }
     ]
     function valueOf(slot) { return page.settings[slot.key] || slot.fallback }
     // The slot other than `slot` showing `kind`, if any.
@@ -257,8 +257,8 @@ ColumnLayout {
       view: page.view
       icon: "󰝚"
       iconTint: page.system.purple
-      label: "Music pill"
-      detail: "Shows a small player under the island while music plays"
+      label: "悬浮音乐胶囊"
+      detail: "播放音乐时在岛下方显示一个小播放器"
       keywords: "glance media satellite"
       last: page.settings.glanceMediaSatellite === false
       SettingsSwitch {
@@ -273,8 +273,8 @@ ColumnLayout {
       searchable: page.settings.glanceMediaSatellite !== false
       icon: "󰃚"
       iconTint: page.system.purple
-      label: "Music pill outline"
-      detail: "Draws a thin border around the music pill"
+      label: "音乐胶囊描边"
+      detail: "给悬浮音乐胶囊描一圈细边框"
       keywords: "glance media satellite outline"
       last: true
       SettingsSwitch {
@@ -287,15 +287,15 @@ ColumnLayout {
 
   SettingsGroup {
     view: page.view
-    title: "Capsules"
+    title: "悬停胶囊"
     visible: page.hoverStyle === "capsules"
     searchable: page.hoverStyle === "capsules"
     SettingsRow {
       view: page.view
       icon: "󰀻"
       iconTint: page.system.purple
-      label: "Tray"
-      detail: "Tray icons and Omarchy updates"
+      label: "托盘应用"
+      detail: "托盘图标与 Omarchy 更新"
       SettingsSwitch {
         view: page.view
         checked: page.settings.capsuleTray !== false
@@ -306,8 +306,8 @@ ColumnLayout {
       view: page.view
       icon: "󰂚"
       iconTint: page.system.orange
-      label: "Notifications"
-      detail: "How many notifications are in the history"
+      label: "通知"
+      detail: "历史记录里显示多少条通知"
       SettingsSwitch {
         view: page.view
         checked: page.settings.capsuleNotifications !== false
@@ -318,8 +318,8 @@ ColumnLayout {
       view: page.view
       icon: "󰒓"
       iconTint: page.system.gray
-      label: "System"
-      detail: "Bluetooth, network, volume, and battery"
+      label: "系统"
+      detail: "蓝牙、网络、音量和电池"
       SettingsSwitch {
         view: page.view
         checked: page.settings.capsuleSystem !== false
@@ -330,8 +330,8 @@ ColumnLayout {
       view: page.view
       icon: "󱂬"
       iconTint: page.system.blue
-      label: "Workspaces"
-      detail: "Buttons to switch workspaces"
+      label: "工作区"
+      detail: "切换工作区的按钮"
       SettingsSwitch {
         view: page.view
         checked: !!page.settings.capsuleWorkspaces
@@ -342,8 +342,8 @@ ColumnLayout {
       view: page.view
       icon: "󰝚"
       iconTint: page.system.cyan
-      label: "Now Playing"
-      detail: "The current track, with play and pause"
+      label: "正在播放"
+      detail: "当前曲目，可播放和暂停"
       SettingsSwitch {
         view: page.view
         checked: !!page.settings.capsuleMedia
@@ -356,8 +356,8 @@ ColumnLayout {
       last: !page.view.host.addons.isEnabled("calendar") && !page.view.host.addons.isEnabled("weather")
       icon: "󰐱"
       iconTint: page.system.orange
-      label: "Plugins"
-      detail: "Buttons to open your plugins; adds the Plugins addon"
+      label: "插件"
+      detail: "打开插件的按钮；启用 Plugins 插件"
       SettingsSwitch {
         view: page.view
         checked: !!page.settings.capsulePlugins && page.view.host.addons.isEnabled("plugins")
@@ -374,8 +374,8 @@ ColumnLayout {
       last: !page.view.host.addons.isEnabled("weather")
       icon: "󰃭"
       iconTint: page.system.red
-      label: "Next event"
-      detail: "Your next calendar event, when it starts within the hour"
+      label: "下一个日程"
+      detail: "一小时内有日程开始时显示下一个日程"
       SettingsSwitch {
         view: page.view
         checked: !!page.settings.capsuleEvent
@@ -390,7 +390,7 @@ ColumnLayout {
       icon: "󰖐"
       iconTint: page.system.yellow
       label: "Weather"
-      detail: "Current conditions and temperature"
+      detail: "当前天气与温度"
       SettingsSwitch {
         view: page.view
         checked: !!page.settings.capsuleWeather
@@ -401,13 +401,13 @@ ColumnLayout {
 
   SettingsGroup {
     view: page.view
-    title: "Colors"
+    title: "颜色"
     SettingsRow {
       view: page.view
       icon: "󰸌"
       iconTint: page.system.red
-      label: "Colorful live activities"
-      detail: "Each activity uses its own color instead of the accent"
+      label: "彩色实时活动"
+      detail: "每个活动使用自己的颜色而不是强调色"
       keywords: "colour"
       SettingsSwitch {
         view: page.view
@@ -419,8 +419,8 @@ ColumnLayout {
       view: page.view
       icon: "󱂫"
       iconTint: page.system.blue
-      label: "Colorful settings icons"
-      detail: "Settings icons in color instead of gray"
+      label: "彩色设置图标"
+      detail: "设置图标用彩色而不是灰色"
       keywords: "colour sidebar"
       last: true
       SettingsSwitch {
@@ -433,20 +433,20 @@ ColumnLayout {
 
   SettingsGroup {
     view: page.view
-    title: "Text"
+    title: "文字"
     SettingsRow {
       view: page.view
       icon: "󰛖"
       iconTint: page.system.purple
-      label: "Font"
-      detail: "The font for all island text"
+      label: "字体"
+      detail: "所有岛内文字使用的字体"
       keywords: "typeface"
       SettingsPopUp {
         view: page.view
         options: [
-          { label: "Island default", value: "island" },
-          { label: "Omarchy menu font", value: "omarchy" },
-          { label: "Custom", value: "custom" }
+          { label: "内置默认", value: "island" },
+          { label: "Omarchy 菜单字体", value: "omarchy" },
+          { label: "自定义", value: "custom" }
         ]
         value: page.settings.textFontMode
         onPicked: function(v) { page.settings.textFontMode = v }
@@ -456,8 +456,8 @@ ColumnLayout {
       view: page.view
       icon: "󰬈"
       iconTint: page.system.purple
-      label: "Custom font"
-      detail: "Any font installed on this computer"
+      label: "自定义字体"
+      detail: "本机安装的任意字体"
       keywords: "typeface"
       visible: page.settings.textFontMode === "custom"
       searchable: page.settings.textFontMode === "custom"
@@ -470,8 +470,8 @@ ColumnLayout {
       view: page.view
       icon: "󰊄"
       iconTint: page.system.gray
-      label: "Text size"
-      detail: "Scales all text on the island"
+      label: "文字大小"
+      detail: "缩放岛上所有文字"
       keywords: "font scale bigger smaller"
       last: true
       SettingsSegmented {
@@ -485,18 +485,18 @@ ColumnLayout {
 
   SettingsGroup {
     view: page.view
-    title: "Animation"
+    title: "动效"
     SettingsRow {
       view: page.view
       icon: "󰓅"
       iconTint: page.system.green
-      label: "Animation speed"
-      detail: "How fast the island changes shape"
+      label: "动画速度"
+      detail: "岛形变速度"
       keywords: "animations"
       last: true
       SettingsSegmented {
         view: page.view
-        options: [{ label: "Fast", value: 1 }, { label: "Normal", value: 1.5 }, { label: "Relaxed", value: 2 }]
+        options: [{ label: "较快", value: 1 }, { label: "标准", value: 1.5 }, { label: "舒缓", value: 2 }]
         value: page.settings.motionScale
         onPicked: function(v) { page.settings.motionScale = v }
       }

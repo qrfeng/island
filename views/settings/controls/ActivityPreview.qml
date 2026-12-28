@@ -24,7 +24,7 @@ Item {
     playback: { glyph: "󰏤", glyphColor: preview.view.text, label: "歌曲名 - 歌手" },
     clipboard: { glyph: "󰆏", label: "你好，世界！", status: "已复制", statusColor: accent },
     downloads: { glyph: "󰁅", glyphColor: positiveColor, label: "12:34", clock: true, status: "2 MB/s", statusColor: positiveColor },
-    updates: { glyph: "󰏗", glyphColor: positiveColor, label: "12:34", clock: true, status: "Updating", statusColor: positiveColor },
+    updates: { glyph: "󰏗", glyphColor: positiveColor, label: "12:34", clock: true, status: "更新中", statusColor: positiveColor },
     network: { glyph: "󰤨", label: "家庭网络", status: "已连接", statusColor: accent },
     battery: { label: "充电中", status: "64%", statusColor: positiveColor },
     recording: { label: "12:34", clock: true, status: "01:23", statusColor: recordingColor }

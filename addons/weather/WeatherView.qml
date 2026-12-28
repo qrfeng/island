@@ -225,7 +225,7 @@ Item {
     anchors.left: parent.left
     anchors.right: parent.right
     horizontalAlignment: Text.AlignHCenter
-    text: "Loading weather…"
+    text: "正在加载天气…"
     color: view.textMuted
     font.family: view.theme.textFontFamily
     font.letterSpacing: view.theme.tracking(view.theme.textFontFamily, view.theme.size.title3)

@@ -30,17 +30,11 @@ import "../../components/KeyNames.js" as KeyNames
 // they are listed dimmed and the cursor steps over them.
 ListPicker {
   id: keybinds
-<<<<<<< HEAD
   // A blank panel with no clue is what made this view impossible to debug
   // remotely, so state the two source counts where they are impossible to miss.
   placeholder: "搜索快捷键（名称或键位，直接打字）"
   emptyText: "这个分组里没有匹配的快捷键"
   rowHeight: 44
-=======
-  placeholder: "Search keybindings"
-  emptyText: "No keybindings match"
-  rowHeight: 40
->>>>>>> origin/main
   visibleRows: 9
   disabledOpacity: 0.62
   tabs: tabList
@@ -267,20 +261,17 @@ ListPicker {
         var parts = combo.split("+")
         var mods = parts.length > 1 ? parts[0].trim().split(/\s+/).filter(function(m) { return m }) : []
         var key = parts.length > 1 ? parts.slice(1).join("+").trim() : combo.trim()
-        return mods.concat([key]).map(KeyNames.key)
+        return keybinds.capTokens(mods.concat([key]))
       })
       list.push({
         key: keys + " " + description,
         name: description,
-<<<<<<< HEAD
         // Omarchy's wording, kept verbatim: it is the join key into the plugin's
         // Chinese labels, and it stays searchable after the label is replaced.
         english: description,
         chord: keybinds.normChord(keys),
-        caps: keybinds.capTokens(mods.concat([key])),
-=======
+        caps: combos.length ? combos[0] : [],
         combos: combos,
->>>>>>> origin/main
         dispatcher: cols[1] || "",
         arg: cols.slice(2).join("\t"),
         search: (description + " " + keys).toLowerCase()
@@ -516,7 +507,6 @@ ListPicker {
         anchors.right: meta.left
         anchors.rightMargin: 10
         anchors.verticalCenter: parent.verticalCenter
-<<<<<<< HEAD
         spacing: 1
         Text {
           width: label.width
@@ -590,31 +580,14 @@ ListPicker {
       }
 
       // Keys as keycaps.
-=======
-        text: String(bindRow.entry.name || "")
-        textFormat: Text.PlainText
-        elide: Text.ElideRight
-        color: keybinds.host.theme.text
-        font.family: keybinds.host.theme.textFontFamily
-        font.letterSpacing: keybinds.host.theme.tracking(keybinds.host.theme.textFontFamily, keybinds.host.theme.px(14))
-        font.pixelSize: keybinds.host.theme.px(14)
-      }
-      // Each combo as keycaps; alternatives joined by "or".
->>>>>>> origin/main
       Row {
         id: caps
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
         Repeater {
-<<<<<<< HEAD
-          model: bindRow.e.caps || []
-          delegate: Rectangle {
-            id: cap
-=======
           model: bindRow.entry.combos || []
           delegate: Row {
             id: combo
->>>>>>> origin/main
             required property var modelData
             required property int index
             Text {
@@ -622,7 +595,7 @@ ListPicker {
               anchors.verticalCenter: parent.verticalCenter
               leftPadding: 4
               rightPadding: 4
-              text: "or"
+              text: "或"
               color: keybinds.host.theme.secondary
               font.family: keybinds.host.theme.textFontFamily
               font.letterSpacing: keybinds.host.theme.tracking(keybinds.host.theme.textFontFamily, keybinds.host.theme.px(12))

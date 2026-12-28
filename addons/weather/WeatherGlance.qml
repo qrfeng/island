@@ -45,7 +45,7 @@ Item {
     anchors.verticalCenter: parent.verticalCenter
     width: parent.width
     // The Normal view's long hint is a line too many here.
-    text: view.weather.status === "missing" ? "Set a city in Settings → Addons" : view.statusText
+    text: view.weather.status === "missing" ? "在 设置 → 插件 中设置城市" : view.statusText
     color: view.textMuted
     size: glance.theme.size.body
   }

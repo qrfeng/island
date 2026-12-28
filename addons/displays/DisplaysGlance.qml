@@ -68,7 +68,7 @@ Rectangle {
     Text {
       Layout.fillWidth: true
       // "2 displays · 2560 × 1440 @ 1.25": the count, the main one's mode and scale.
-      text: !glance.main ? "No displays" : glance.on.length + (glance.on.length === 1 ? " display" : " displays")
+      text: !glance.main ? "没有显示器" : glance.on.length + " 台显示器"
         + " · " + glance.size.replace(/ /g, "") + " @ " + Number(glance.main.scale.toFixed(2))
       elide: Text.ElideRight
       color: glance.view.text
@@ -146,7 +146,7 @@ Rectangle {
       spacing: 2
       Text {
         width: parent.width
-        text: glance.main ? glance.main.title.trim() : "No displays"
+        text: glance.main ? glance.main.title.trim() : "没有显示器"
         elide: Text.ElideRight
         color: glance.view.text
         font.family: glance.theme.textFontFamily

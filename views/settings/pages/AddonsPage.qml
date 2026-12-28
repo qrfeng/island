@@ -57,7 +57,7 @@ ColumnLayout {
   // As System Settings' lists: what's added, then what isn't, each in its
   // own group.
   Repeater {
-    model: [{ title: "已添加", on: true }, { title: "Available", on: false }]
+    model: [{ title: "已添加", on: true }, { title: "可用", on: false }]
     delegate: SettingsGroup {
       id: group
       required property var modelData
@@ -311,7 +311,7 @@ ColumnLayout {
                   keybinds: page.view.keybinds
                   entry: addon.shortcuts.length === 1 ? Object.assign({}, modelData, { label: "键盘快捷键" }) : modelData
                   // What it opens; the boxed keys show they can be clicked to change.
-                  detail: (modelData.command.indexOf("addonSettings") !== -1 ? "Opens its Settings pane" : "Opens the " + addon.modelData.name.toLowerCase() + " view")
+                  detail: (modelData.command.indexOf("addonSettings") !== -1 ? "打开它的设置页" : "打开 " + addon.modelData.name.toLowerCase() + " 视图")
                   boxed: true
                   fieldWidth: page.optionWidth
                   last: index === addon.shortcuts.length - 1

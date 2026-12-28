@@ -120,14 +120,10 @@ ColumnLayout {
   onActiveChanged: {
     // Reset on open, not on close, so the view keeps its shape while it
     // fades out with the collapsing island.
-<<<<<<< HEAD
-    if (!active) { revealed = false; controlLayout.endDrag(); return }
-=======
     settled = false
     closePopover()
-    if (!active) return
+    if (!active) { revealed = false; controlLayout.endDrag(); return }
     settleTimer.restart()
->>>>>>> origin/main
     outputsOpen = false
     inputsOpen = false
     editMode = false
@@ -193,7 +189,7 @@ ColumnLayout {
     StaggerIn { step: 0 }
     // Today's date as the title ("Wed, Oct 21"); Edit while editing.
     Text {
-      text: cc.editMode ? "Edit" : Qt.locale("en_US").toString(cc.host.clockDate, "ddd, MMM d")
+      text: cc.editMode ? "编辑" : Qt.locale("en_US").toString(cc.host.clockDate, "ddd, MMM d")
       color: cc.text
       font.family: cc.host.theme.textFontFamily
       font.features: { "tnum": 1 }
@@ -256,11 +252,7 @@ ColumnLayout {
       // not while opening, when edit mode is reset.
       Behavior on Layout.preferredWidth { enabled: cc.settled; MotionAnimation { theme: cc.host.theme; pace: "standard" } }
       Behavior on color { MotionColorAnimation { theme: cc.host.theme } }
-<<<<<<< HEAD
-      Tooltip { theme: cc.host.theme; text: cc.editMode ? "" : "编辑控件" }
-=======
-      Tooltip { id: editTip; theme: cc.host.theme; text: cc.editMode ? "" : "Edit" }
->>>>>>> origin/main
+      Tooltip { id: editTip; theme: cc.host.theme; text: cc.editMode ? "" : "编辑控件" }
       Text {
         anchors.centerIn: parent
         opacity: cc.editMode ? 0 : 1
@@ -275,7 +267,7 @@ ColumnLayout {
         anchors.centerIn: parent
         opacity: cc.editMode ? 1 : 0
         visible: opacity > 0.01
-        text: "Done"
+        text: "完成"
         color: cc.text
         font.family: cc.host.theme.textFontFamily
         font.letterSpacing: cc.host.theme.tracking(cc.host.theme.textFontFamily, cc.host.theme.size.callout)
@@ -297,14 +289,9 @@ ColumnLayout {
       Layout.preferredWidth: 28
       Layout.preferredHeight: 28
       radius: 14
-<<<<<<< HEAD
-      color: settingsMouse.containsMouse ? cc.well : cc.card
-      Tooltip { theme: cc.host.theme; text: "island 设置" }
-=======
       color: settingsTip.hovered ? cc.well : "transparent"
       Behavior on color { MotionColorAnimation { theme: cc.host.theme } }
-      Tooltip { id: settingsTip; theme: cc.host.theme; text: "Island Settings" }
->>>>>>> origin/main
+      Tooltip { id: settingsTip; theme: cc.host.theme; text: "island 设置" }
       Text {
         anchors.centerIn: parent
         text: "󰒓"
@@ -380,7 +367,7 @@ ColumnLayout {
     border.color: cc.edge
     Text {
       anchors.centerIn: parent
-      text: "Click the pencil to add zones"
+      text: "点铅笔添加区域"
       color: cc.textMuted
       font.family: cc.host.theme.textFontFamily
       font.letterSpacing: cc.host.theme.tracking(cc.host.theme.textFontFamily, cc.host.theme.size.callout)
@@ -440,7 +427,6 @@ ColumnLayout {
       readonly property string controlKey: parent && parent.controlKey !== undefined ? String(parent.controlKey) : ""
       readonly property bool galleryPreview: parent ? parent.galleryPreview === true : false
       anchors.fill: parent
-<<<<<<< HEAD
       opacity: cc.revealed ? 1 : 0
       Behavior on opacity {
         enabled: cc.revealed
@@ -559,17 +545,6 @@ ColumnLayout {
         }
       }
       DisplayCard { center: cc }
-=======
-      icon: cc.controls.controlIcon(parent.controlKey)
-      title: cc.controls.controlTitle(parent.controlKey, width < 190)
-      subtitle: cc.controls.controlSubtitle(parent.controlKey)
-      checked: cc.controls.controlChecked(parent.controlKey)
-      available: parent.galleryPreview || cc.controls.controlAvailable(parent.controlKey)
-      clickable: cc.controls.controlClickable(parent.controlKey)
-      opens: (parent.controlKey === "bluetooth" && !!cc.controls.btAdapter) || (parent.controlKey === "wifi" && !!cc.controls.wifiDevice)
-      onClicked: cc.controls.toggleControl(parent.controlKey)
-      onOpened: cc.host.view = parent.controlKey
->>>>>>> origin/main
     }
   }
 }

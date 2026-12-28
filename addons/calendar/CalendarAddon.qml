@@ -17,13 +17,13 @@ Addon {
   function pillClicked() { selectToday(); host.view = "calendar" }
 
   settingsPages: [{
-    title: "Calendar",
+    title: "日历",
     icon: "󰃭",
     color: "#f2564f",
     iconLayers: [],
     source: Qt.resolvedUrl("CalendarPage.qml"),
     properties: { calendar: calendarAddon },
-    about: "Sync your ICS calendars and how often they refresh.",
+    about: "同步你的 ICS 日历以及刷新频率。",
     search: "calendar google outlook microsoft ics events sync refresh"
   }]
 

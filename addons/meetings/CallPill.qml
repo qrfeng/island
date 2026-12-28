@@ -202,7 +202,7 @@ Item {
       anchors.right: parent.right
       anchors.rightMargin: 16
       anchors.verticalCenter: parent.verticalCenter
-      text: "Call Ended"
+      text: "通话已结束"
       color: pill.endInk
       // In from the right after the dots, as they leave.
       property real shown: pill.meetings.ended ? 1 : 0
@@ -234,14 +234,14 @@ Item {
       order: 0
       icon: "mic"
       on: pill.meetings.micMuted
-      tip: on ? "Unmute" : "Mute"
+      tip: on ? "取消静音" : "静音"
       onClicked: pill.meetings.toggleMic()
     }
     CallButton {
       order: 1
       icon: "video"
       on: !pill.meetings.cameraOn
-      tip: pill.tip("camera", on ? "Turn Camera On" : "Turn Camera Off", "for the camera")
+      tip: pill.tip("camera", on ? "打开摄像头" : "关闭摄像头", "摄像头")
       onClicked: pill.meetings.act("camera")
     }
     CallButton {
@@ -249,14 +249,14 @@ Item {
       icon: "display"
       on: pill.meetings.sharing
       slashes: false
-      tip: pill.tip("share", on ? "Stop Sharing" : "Share Screen", on ? "to stop sharing" : "to share")
+      tip: pill.tip("share", on ? "停止共享" : "共享屏幕", on ? "停止共享" : "共享")
       onClicked: pill.meetings.act("share")
     }
     CallButton {
       order: 3
       icon: "phone.down"
       hangUp: true
-      tip: pill.tip("hangup", "End Call", "to hang up")
+      tip: pill.tip("hangup", "结束通话", "挂断")
       onClicked: pill.meetings.act("hangup")
     }
   }

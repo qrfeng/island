@@ -169,7 +169,7 @@ Item {
           border.color: board.dropColumn === column.index ? board.center.accent : board.center.host.theme.fill("strong")
           Text {
             anchors.centerIn: parent
-            text: "Drag a zone here"
+            text: "把区域拖到这里"
             color: board.center.textMuted
             font.family: board.center.host.theme.textFontFamily
             font.letterSpacing: board.center.host.theme.tracking(board.center.host.theme.textFontFamily, board.center.host.theme.size.body)

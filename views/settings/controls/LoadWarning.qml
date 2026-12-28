@@ -35,7 +35,7 @@ Rectangle {
       spacing: 2
       Text {
         width: parent.width
-        text: "island.json couldn't be read"
+        text: "无法读取 island.json"
         color: warning.view.text
         font.family: warning.view.host.theme.textFontFamily
         font.letterSpacing: warning.view.host.theme.tracking(warning.view.host.theme.textFontFamily, warning.view.detailFontSize)
@@ -45,7 +45,7 @@ Rectangle {
       Text {
         width: parent.width
         wrapMode: Text.WordWrap
-        text: "The island is using the defaults (" + warning.store.loadError + "). A copy of the file is in island.json.broken; the next change made here writes a new island.json."
+        text: "岛正在使用默认值（" + warning.store.loadError + "）。损坏文件的副本在 island.json.broken；下次在此修改会写入新的 island.json。"
         color: warning.view.textMuted
         font.family: warning.view.host.theme.textFontFamily
         font.letterSpacing: warning.view.host.theme.tracking(warning.view.host.theme.textFontFamily, warning.view.detailCaptionFontSize)
@@ -54,7 +54,7 @@ Rectangle {
     }
     SettingsButton {
       view: warning.view
-      label: "Open File"
+      label: "打开文件"
       onClicked: Quickshell.execDetached(["omarchy-launch-editor", warning.store.path])
     }
   }

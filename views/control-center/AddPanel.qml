@@ -60,7 +60,7 @@ Rectangle {
       SectionTitle { text: "Add"; Layout.leftMargin: 0 }
       Item { Layout.fillWidth: true }
       Text {
-        text: panel.removing ? "Release to remove" : "Drag in or click +"
+        text: panel.removing ? "松手移除" : "拖入或点 +"
         color: panel.center.textMuted
         font.family: panel.center.host.theme.textFontFamily
         font.letterSpacing: panel.center.host.theme.tracking(panel.center.host.theme.textFontFamily, panel.center.host.theme.size.subheadline)
@@ -81,11 +81,11 @@ Rectangle {
         id: sections
         width: scroll.width
         spacing: 8
-        SectionTitle { visible: panel.hasControls; text: "Controls" }
+        SectionTitle { visible: panel.hasControls; text: "控制" }
         ControlGallery { visible: panel.hasControls; Layout.fillWidth: true; panel: panel }
-        SectionTitle { Layout.topMargin: 8; text: "Plugins" }
+        SectionTitle { Layout.topMargin: 8; text: "插件" }
         PluginGallery { Layout.fillWidth: true; panel: panel }
-        SectionTitle { Layout.topMargin: 8; text: "Zones" }
+        SectionTitle { Layout.topMargin: 8; text: "区域" }
         ZoneGallery { Layout.fillWidth: true; panel: panel }
       }
     }

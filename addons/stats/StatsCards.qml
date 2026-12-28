@@ -104,7 +104,7 @@ ColumnLayout {
       }
       Text {
         anchors.horizontalCenter: parent.horizontalCenter
-        text: "Loading…"
+        text: "加载中…"
         color: cards.view.textMuted
         font.family: cards.view.host.theme.textFontFamily
         font.letterSpacing: cards.view.host.theme.tracking(cards.view.host.theme.textFontFamily, cards.view.detailCaptionFontSize)
@@ -144,12 +144,12 @@ ColumnLayout {
         status: cards.cpu ? cards.loadName(busy) : ""
         statusColor: cards.loadColor(busy)
         value: busy
-        caption: "in use"
+        caption: "使用中"
         ringColor: cards.blue
         rows: [
-          { label: "User", value: cards.round(cards.cpu && cards.cpu.user) },
-          { label: "System", value: cards.round(cards.cpu && cards.cpu.system) },
-          { label: "Idle", value: cards.round(cards.cpu && cards.cpu.idle) }
+          { label: "用户", value: cards.round(cards.cpu && cards.cpu.user) },
+          { label: "系统", value: cards.round(cards.cpu && cards.cpu.system) },
+          { label: "空闲", value: cards.round(cards.cpu && cards.cpu.idle) }
         ]
       }
       StatCard {
@@ -157,16 +157,16 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.preferredWidth: 1
         Layout.fillHeight: true
-        title: "Memory"
+        title: "内存"
         status: cards.memory ? cards.pressureName(cards.memory.pressure) : ""
         statusColor: cards.memory ? cards.pressureColor(cards.memory.pressure) : cards.green
         ringColor: cards.purple
-        caption: "in use"
+        caption: "使用中"
         value: cards.memory ? cards.memory.used / cards.memory.total * 100 : 0
         rows: cards.memory ? [
-          { label: "Used", value: cards.bytes(cards.memory.used) },
-          { label: "Free", value: cards.bytes(cards.memory.total - cards.memory.used) },
-          { label: "Swap", value: cards.memory.swapUsed ? cards.bytes(cards.memory.swapUsed) : "None" }
+          { label: "已用", value: cards.bytes(cards.memory.used) },
+          { label: "空闲", value: cards.bytes(cards.memory.total - cards.memory.used) },
+          { label: "交换", value: cards.memory.swapUsed ? cards.bytes(cards.memory.swapUsed) : "无" }
         ] : []
       }
       Repeater {
@@ -185,11 +185,11 @@ ColumnLayout {
           status: gpu.usage != null ? cards.loadName(gpu.usage) : ""
           statusColor: cards.loadColor(gpu.usage || 0)
           ringColor: cards.teal
-          caption: "in use"
+          caption: "使用中"
           value: gpuCard.gpu.usage || 0
           rows: (gpuCard.gpu.temp != null ? [{ label: "Temp", value: cards.temperature(gpuCard.gpu.temp) }] : [])
             .concat(gpuCard.gpu.vramTotal ? [{ label: "VRAM", value: cards.bytes(gpuCard.gpu.vramUsed) }] : [])
-            .concat(gpuCard.gpu.power != null ? [{ label: "Power", value: gpuCard.gpu.power.toFixed(0) + " W" }] : [])
+            .concat(gpuCard.gpu.power != null ? [{ label: "功耗", value: gpuCard.gpu.power.toFixed(0) + " W" }] : [])
         }
       }
       ThermalCard {
@@ -216,7 +216,7 @@ ColumnLayout {
       view: cards.view
       visible: storage.volumes.length > 0
       Layout.fillWidth: true
-      title: "Storage"
+      title: "存储"
     Card {
       id: storage
       readonly property var volumes: {
@@ -270,7 +270,7 @@ ColumnLayout {
               // The volume's name as the file manager shows it (its label,
               // else its folder's), then where it's mounted.
               Text {
-                text: volume.modelData.mount === "/" ? "Startup Disk" : volume.modelData.label || cards.capitalized(volume.modelData.mount.split("/").pop() || volume.modelData.mount)
+                text: volume.modelData.mount === "/" ? "启动盘" : volume.modelData.label || cards.capitalized(volume.modelData.mount.split("/").pop() || volume.modelData.mount)
                 elide: Text.ElideRight
                 Layout.maximumWidth: implicitWidth
                 color: cards.view.text
@@ -293,7 +293,7 @@ ColumnLayout {
                 font.pixelSize: cards.view.detailCaptionFontSize
               }
               Text {
-                text: cards.bytes(volume.modelData.used) + " of " + cards.bytes(volume.modelData.size) + " used"
+                text: cards.bytes(volume.modelData.used) + " / " + cards.bytes(volume.modelData.size) + " 已用"
                 color: cards.view.textMuted
                 font.family: cards.view.host.theme.textFontFamily
                 font.letterSpacing: cards.view.host.theme.tracking(cards.view.host.theme.textFontFamily, cards.view.detailCaptionFontSize)
@@ -308,9 +308,9 @@ ColumnLayout {
               squareLegend: true
               total: volume.modelData.size
               segments: [
-                { label: "Used", value: volume.modelData.used, color: volume.full ? cards.red : cards.blue,
+                { label: "已用", value: volume.modelData.used, color: volume.full ? cards.red : cards.blue,
                   text: cards.bytes(volume.modelData.used) },
-                { label: "Available", value: 0, color: cards.view.host.theme.fill("stronger"),
+                { label: "可用", value: 0, color: cards.view.host.theme.fill("stronger"),
                   text: cards.bytes(volume.free) }
               ]
             }

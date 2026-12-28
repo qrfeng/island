@@ -248,21 +248,13 @@ ColumnLayout {
 
     SettingsGroup {
       view: page.view
-<<<<<<< HEAD
       title: "本机"
-      SettingsRow {
-        view: page.view
-        label: "主机名"
-        detail: "本机在网络中的名称"
-=======
-      title: "This computer"
       SettingsRow {
         view: page.view
         icon: "󰌢"
         iconTint: page.view.host.theme.system.gray
-        label: "Hostname"
-        detail: "This computer's name on the network"
->>>>>>> origin/main
+        label: "主机名"
+        detail: "本机在网络中的名称"
         last: true
         SettingsTextField {
           view: page.view
@@ -309,7 +301,7 @@ ColumnLayout {
               icon: page.kindIcons[connectionRow.modelData.kind] || ""
               iconTint: connectionRow.modelData.active ? page.green : page.kindTints[connectionRow.modelData.kind] || page.view.accent
               label: connectionRow.modelData.name
-              detail: client.connecting === connectionRow.modelData.uuid ? "Connecting…" : connectionRow.modelData.active ? "Connected · " + connectionRow.modelData.device : "Not connected"
+              detail: client.connecting === connectionRow.modelData.uuid ? "连接中…" : connectionRow.modelData.active ? "已连接 · " + connectionRow.modelData.device : "未连接"
               detailDot: connectionRow.modelData.active && client.connecting !== connectionRow.modelData.uuid ? page.green : "transparent"
               last: connectionRow.final
               Text {
@@ -336,17 +328,11 @@ ColumnLayout {
       title: "Add"
       SettingsRow {
         view: page.view
-<<<<<<< HEAD
-        label: "Wi-Fi 网络"
-        detail: "Join a hidden network, or one that isn't in range"
-        SettingsButton { view: page.view; label: page.adding === "wifi" ? "Cancel" : "Add…"; onClicked: page.adding = page.adding === "wifi" ? "" : "wifi" }
-=======
         icon: "󰖩"
         iconTint: page.view.host.theme.system.blue
-        label: "Wi-Fi network"
-        detail: "Join a hidden network, or one that's out of range"
-        SettingsButton { view: page.view; small: true; label: page.adding === "wifi" ? "Cancel" : "Add…"; onClicked: page.adding = page.adding === "wifi" ? "" : "wifi" }
->>>>>>> origin/main
+        label: "Wi-Fi 网络"
+        detail: "加入隐藏网络或不在范围内的网络"
+        SettingsButton { view: page.view; small: true; label: page.adding === "wifi" ? "取消" : "添加…"; onClicked: page.adding = page.adding === "wifi" ? "" : "wifi" }
       }
       SettingsRow {
         view: page.view
@@ -363,20 +349,12 @@ ColumnLayout {
       id: wifiForm
       visible: page.adding === "wifi"
       view: page.view
-<<<<<<< HEAD
       title: "新建 Wi-Fi 网络"
-=======
-      title: "New Wi-Fi network"
->>>>>>> origin/main
       readonly property bool enterprise: page.newSec === "eap"
       readonly property bool newTunnelled: page.newEap === "peap" || page.newEap === "ttls" || page.newEap === "fast"
       SettingsRow {
         view: page.view
-<<<<<<< HEAD
         label: "网络名称"
-=======
-        label: "Network name"
->>>>>>> origin/main
         SettingsTextField { view: page.view; value: page.newSsid; placeholder: "SSID"; onCommitted: function(v) { page.newSsid = v } }
       }
       SettingsRow {
@@ -391,13 +369,8 @@ ColumnLayout {
       }
       SettingsRow {
         view: page.view
-<<<<<<< HEAD
         label: "已隐藏"
-        detail: "The network doesn't announce its name"
-=======
-        label: "Hidden"
-        detail: "The network doesn't broadcast its name"
->>>>>>> origin/main
+        detail: "网络不广播自己的名称"
         last: page.newSec === "open"
         SettingsSwitch { view: page.view; checked: page.newHidden; onToggled: function(on) { page.newHidden = on } }
       }
@@ -417,13 +390,8 @@ ColumnLayout {
       SettingsRow {
         view: page.view
         visible: wifiForm.enterprise
-<<<<<<< HEAD
         label: "身份"
         detail: "你的用户名"
-=======
-        label: "Identity"
-        detail: "Your username"
->>>>>>> origin/main
         SettingsTextField { view: page.view; value: page.newIdentity; placeholder: "user@example.com"; onCommitted: function(v) { page.newIdentity = v } }
       }
       SettingsRow {
@@ -435,54 +403,33 @@ ColumnLayout {
       SettingsRow {
         view: page.view
         visible: wifiForm.enterprise && wifiForm.newTunnelled
-<<<<<<< HEAD
         label: "内部认证"
-=======
-        label: "Inner authentication"
->>>>>>> origin/main
         SettingsPopUp { view: page.view; options: page.innerMethods; value: page.newInner; onPicked: function(v) { page.newInner = v } }
       }
       SettingsRow {
         view: page.view
         visible: wifiForm.enterprise
-<<<<<<< HEAD
         label: "CA 证书"
-        detail: "Empty: the system's certificates"
-=======
-        label: "CA certificate"
-        detail: "Leave empty to use the system's certificates"
->>>>>>> origin/main
+        detail: "留空则使用系统证书"
         last: page.newEap !== "tls"
         PathField { view: page.view; nmClient: client; value: page.newCa; placeholder: "/path/to/ca.pem"; onCommitted: function(v) { page.newCa = v } }
       }
       SettingsRow {
         view: page.view
         visible: wifiForm.enterprise && page.newEap === "tls"
-<<<<<<< HEAD
         label: "客户端证书"
-=======
-        label: "Client certificate"
->>>>>>> origin/main
         PathField { view: page.view; nmClient: client; value: page.newClientCert; placeholder: "/path/to/client.pem"; onCommitted: function(v) { page.newClientCert = v } }
       }
       SettingsRow {
         view: page.view
         visible: wifiForm.enterprise && page.newEap === "tls"
-<<<<<<< HEAD
         label: "私钥"
-=======
-        label: "Private key"
->>>>>>> origin/main
         PathField { view: page.view; nmClient: client; value: page.newPrivateKey; placeholder: "/path/to/key.pem"; onCommitted: function(v) { page.newPrivateKey = v } }
       }
       SettingsRow {
         view: page.view
         visible: wifiForm.enterprise && page.newEap === "tls"
-<<<<<<< HEAD
         label: "密钥密码"
-=======
-        label: "Key password"
->>>>>>> origin/main
         last: true
         SettingsTextField { view: page.view; secret: true; value: page.newKeyPassword; placeholder: "密码"; onCommitted: function(v) { page.newKeyPassword = v } }
       }
@@ -540,13 +487,8 @@ ColumnLayout {
       }
       SettingsRow {
         view: page.view
-<<<<<<< HEAD
         label: "文件"
-        detail: ".conf 或 .ovpn 文件路径"
-=======
-        label: "File"
-        detail: "The .conf or .ovpn file"
->>>>>>> origin/main
+        detail: "`.conf` 或 `.ovpn` 文件路径"
         last: true
         SettingsTextField { view: page.view; value: page.vpnPath; placeholder: "~/vpn.conf"; onCommitted: function(v) { page.vpnPath = v } }
       }
@@ -580,12 +522,12 @@ ColumnLayout {
 
     RowLayout {
       Layout.fillWidth: true
-      SettingsButton { view: page.view; label: "‹  All Connections"; onClicked: { page.view.forceActiveFocus(); client.closeDetail() } }
+      SettingsButton { view: page.view; label: "‹  所有连接"; onClicked: { page.view.forceActiveFocus(); client.closeDetail() } }
       Item { Layout.fillWidth: true }
       SettingsButton {
         view: page.view
         primary: !page.connecting && !(page.item && page.item.active)
-        label: page.connecting ? "Cancel" : page.item && page.item.active ? "Disconnect" : "Connect"
+        label: page.connecting ? "取消" : page.item && page.item.active ? "断开" : "连接"
         onClicked: page.connecting ? client.cancelConnect() : page.item.active ? client.disconnect(page.item.uuid) : client.connect(page.item.uuid)
       }
     }
@@ -607,18 +549,14 @@ ColumnLayout {
         label: "状态"
         last: !page.item || !page.item.active
         ValueText {
-          text: page.connecting ? "Connecting…" : page.item && page.item.active ? "Connected on " + page.item.device : "Not connected"
+          text: page.connecting ? "连接中…" : page.item && page.item.active ? "已连接于 " + page.item.device : "未连接"
           color: page.item && page.item.active ? page.green : page.view.textMuted
         }
       }
       SettingsRow {
         view: page.view
         visible: !!page.item && page.item.active && !!client.live.ip4
-<<<<<<< HEAD
         label: "IP 地址"
-=======
-        label: "IP address"
->>>>>>> origin/main
         ValueText { text: client.live.ip4 || "" }
       }
       SettingsRow {
@@ -630,21 +568,13 @@ ColumnLayout {
       SettingsRow {
         view: page.view
         visible: !!page.item && page.item.active && !!client.live.dns
-<<<<<<< HEAD
         label: "DNS 服务器"
-=======
-        label: "DNS servers"
->>>>>>> origin/main
         ValueText { text: (client.live.dns || "").replace(/ \| /g, ", ") }
       }
       SettingsRow {
         view: page.view
         visible: !!page.item && page.item.active && !!client.live.mac
-<<<<<<< HEAD
         label: "硬件地址"
-=======
-        label: "Hardware address"
->>>>>>> origin/main
         last: true
         ValueText { text: client.live.mac || "" }
       }
@@ -652,16 +582,11 @@ ColumnLayout {
 
     SettingsGroup {
       view: page.view
-      title: "General"
+      title: "常规"
       SettingsRow {
         view: page.view
-<<<<<<< HEAD
         label: "自动连接"
-        detail: "Join whenever it's in range"
-=======
-        label: "Connect automatically"
-        detail: "Joins whenever it's in range"
->>>>>>> origin/main
+        detail: "在范围内时自动加入"
         SettingsSwitch {
           view: page.view
           checked: page.d["connection.autoconnect"] === "yes"
@@ -670,13 +595,8 @@ ColumnLayout {
       }
       SettingsRow {
         view: page.view
-<<<<<<< HEAD
         label: "优先级"
-        detail: "数值高的优先连接"
-=======
-        label: "Priority"
-        detail: "Networks with a higher priority are joined first"
->>>>>>> origin/main
+        detail: "优先级高的网络先连接"
         last: true
         SettingsTextField {
           view: page.view
@@ -693,15 +613,9 @@ ColumnLayout {
     Repeater {
       model: [
         { proto: "ipv4", title: "IPv4", example: "192.168.1.20/24", gateway: "192.168.1.1",
-<<<<<<< HEAD
-          methods: [{ label: "自动（DHCP）", value: "auto" }, { label: "手动", value: "manual" }, { label: "仅链路本地", value: "link-local" }, { label: "共享", value: "shared" }, { label: "Off", value: "disabled" }] },
-        { proto: "ipv6", title: "IPv6", example: "fd00::20/64", gateway: "fd00::1",
-          methods: [{ label: "Automatic", value: "auto" }, { label: "自动（仅 DHCP）", value: "dhcp" }, { label: "手动", value: "manual" }, { label: "仅链路本地", value: "link-local" }, { label: "Off", value: "disabled" }, { label: "忽略", value: "ignore" }] }
-=======
-          methods: [{ label: "Automatic (DHCP)", value: "auto" }, { label: "Manual", value: "manual" }, { label: "Link-local only", value: "link-local" }, { label: "Shared", value: "shared" }, { label: "Off", value: "disabled" }] },
-        { proto: "ipv6", title: "IPv6", example: "fd00::20/64", gateway: "fd00::1",
-          methods: [{ label: "Automatic", value: "auto" }, { label: "Automatic (DHCP only)", value: "dhcp" }, { label: "Manual", value: "manual" }, { label: "Link-local only", value: "link-local" }, { label: "Off", value: "disabled" }, { label: "Ignore", value: "ignore" }] }
->>>>>>> origin/main
+          methods: [{ label: "自动（DHCP）", value: "auto" }, { label: "手动", value: "manual" }, { label: "仅链路本地", value: "link-local" }, { label: "共享", value: "shared" }, { label: "关闭", value: "disabled" }] },
+          { proto: "ipv6", title: "IPv6", example: "fd00::20/64", gateway: "fd00::1",
+            methods: [{ label: "自动", value: "auto" }, { label: "自动（仅 DHCP）", value: "dhcp" }, { label: "手动", value: "manual" }, { label: "仅链路本地", value: "link-local" }, { label: "关闭", value: "disabled" }, { label: "忽略", value: "ignore" }] }
       ]
       delegate: SettingsGroup {
         id: ipGroup
@@ -738,26 +652,16 @@ ColumnLayout {
         SettingsRow {
           view: page.view
           visible: ipGroup.usesDns
-<<<<<<< HEAD
           label: "DNS 服务器"
           detail: "以逗号分隔"
-=======
-          label: "DNS servers"
-          detail: "Separated by commas"
->>>>>>> origin/main
           last: !(ipGroup.e.method === "auto" || ipGroup.e.method === "dhcp") && !page.dirty(ipGroup.modelData.proto)
           SettingsTextField { view: page.view; value: ipGroup.e.dns || ""; placeholder: "Automatic"; onEdited: function(v) { page.setEdit(ipGroup.modelData.proto, "dns", v) } }
         }
         SettingsRow {
           view: page.view
           visible: ipGroup.e.method === "auto" || ipGroup.e.method === "dhcp"
-<<<<<<< HEAD
           label: "只用这些 DNS"
           detail: "忽略网络下发的 DNS"
-=======
-          label: "Use only these DNS servers"
-          detail: "Ignores the DNS servers the network provides"
->>>>>>> origin/main
           last: !page.dirty(ipGroup.modelData.proto)
           SettingsSwitch { view: page.view; checked: !!ipGroup.e.ignore; onToggled: function(on) { page.setEdit(ipGroup.modelData.proto, "ignore", on) } }
         }
@@ -783,19 +687,15 @@ ColumnLayout {
       title: "Wi-Fi"
       SettingsRow {
         view: page.view
-<<<<<<< HEAD
         label: "网络名称"
-=======
-        label: "Network name"
->>>>>>> origin/main
         ValueText { text: page.d["802-11-wireless.ssid"] || "" }
       }
       SettingsRow {
         view: page.view
         label: "安全"
-        detail: page.hasPassword ? "" : page.eap !== "" ? "Set up under 802.1X below" : "Other setups are edited in Advanced Settings"
+        detail: page.hasPassword ? "" : page.eap !== "" ? "在下方 802.1X 中设置" : "其他配置在高级设置中编辑"
         ValueText {
-          text: ({ "wpa-psk": "WPA/WPA2 Personal", "sae": "WPA3 Personal", "wpa-eap": "WPA Enterprise", "ieee8021x": "802.1X", "none": "WEP", "": "None" })[page.keyMgmt] || page.keyMgmt
+          text: ({ "wpa-psk": "WPA/WPA2 个人", "sae": "WPA3 个人", "wpa-eap": "WPA 企业", "ieee8021x": "802.1X", "none": "WEP", "": "无" })[page.keyMgmt] || page.keyMgmt
         }
       }
       SettingsRow {
@@ -813,11 +713,7 @@ ColumnLayout {
       }
       SettingsRow {
         view: page.view
-<<<<<<< HEAD
         label: "隐藏网络"
-=======
-        label: "Hidden network"
->>>>>>> origin/main
         SettingsSwitch {
           view: page.view
           checked: page.d["802-11-wireless.hidden"] === "yes"
@@ -826,17 +722,12 @@ ColumnLayout {
       }
       SettingsRow {
         view: page.view
-<<<<<<< HEAD
         label: "私有地址"
-        detail: "它对外呈现的硬件地址"
-=======
-        label: "Private address"
-        detail: "The hardware address this computer shows the network"
->>>>>>> origin/main
+        detail: "本机向网络展示的硬件地址"
         last: true
         SettingsPopUp {
           view: page.view
-          options: [{ label: "Default", value: "" }, { label: "随机", value: "random" }, { label: "稳定", value: "stable" }, { label: "常驻", value: "permanent" }]
+          options: [{ label: "默认", value: "" }, { label: "随机", value: "random" }, { label: "稳定", value: "stable" }, { label: "常驻", value: "permanent" }]
           value: page.d["802-11-wireless.cloned-mac-address"] || ""
           onPicked: function(v) { client.modify(client.detailUuid, ["802-11-wireless.cloned-mac-address", v], false) }
         }
@@ -861,13 +752,8 @@ ColumnLayout {
       SettingsRow {
         view: page.view
         visible: page.tunnelled
-<<<<<<< HEAD
         label: "匿名身份"
-        detail: "在建立隧道前明文发送"
-=======
-        label: "Anonymous identity"
-        detail: "Sent unencrypted, before the secure tunnel opens"
->>>>>>> origin/main
+        detail: "在建立安全隧道前明文发送"
         SettingsTextField { view: page.view; value: page.d["802-1x.anonymous-identity"] || ""; onCommitted: function(v) { page.setEap("anonymous-identity", v) } }
       }
       SettingsRow {
@@ -880,75 +766,44 @@ ColumnLayout {
       SettingsRow {
         view: page.view
         visible: page.tunnelled
-<<<<<<< HEAD
         label: "内部认证"
-=======
-        label: "Inner authentication"
->>>>>>> origin/main
         SettingsPopUp { view: page.view; options: page.innerMethods; value: page.d["802-1x.phase2-auth"] || ""; onPicked: function(v) { page.setEap("phase2-auth", v) } }
       }
       SettingsRow {
         view: page.view
-<<<<<<< HEAD
         label: "CA 证书"
         detail: "校验网络是否正确"
-=======
-        label: "CA certificate"
-        detail: "Confirms it's the right network"
->>>>>>> origin/main
         PathField { view: page.view; nmClient: client; value: page.pathOf(page.d["802-1x.ca-cert"]); placeholder: "None"; onCommitted: function(v) { page.setEapPath("ca-cert", v) } }
       }
       SettingsRow {
         view: page.view
-<<<<<<< HEAD
         label: "使用系统证书"
         detail: "信任本机已有的证书"
-=======
-        label: "Use system certificates"
-        detail: "Trusts the certificates already on this computer"
->>>>>>> origin/main
         SettingsSwitch { view: page.view; checked: page.d["802-1x.system-ca-certs"] === "yes"; onToggled: function(on) { page.setEap("system-ca-certs", on ? "yes" : "no") } }
       }
       SettingsRow {
         view: page.view
-<<<<<<< HEAD
         label: "服务器域名"
         detail: "证书名须以此结尾"
-=======
-        label: "Server domain"
-        detail: "The domain the server's certificate must match"
->>>>>>> origin/main
         last: page.eap !== "tls"
         SettingsTextField { view: page.view; value: page.d["802-1x.domain-suffix-match"] || ""; placeholder: "corp.example.com"; onCommitted: function(v) { page.setEap("domain-suffix-match", v) } }
       }
       SettingsRow {
         view: page.view
         visible: page.eap === "tls"
-<<<<<<< HEAD
         label: "客户端证书"
-=======
-        label: "Client certificate"
->>>>>>> origin/main
         PathField { view: page.view; nmClient: client; value: page.pathOf(page.d["802-1x.client-cert"]); placeholder: "None"; onCommitted: function(v) { page.setEapPath("client-cert", v) } }
       }
       SettingsRow {
         view: page.view
         visible: page.eap === "tls"
-<<<<<<< HEAD
         label: "私钥"
-=======
-        label: "Private key"
->>>>>>> origin/main
         PathField { view: page.view; nmClient: client; value: page.pathOf(page.d["802-1x.private-key"]); placeholder: "None"; onCommitted: function(v) { page.setEapPath("private-key", v) } }
       }
       SettingsRow {
         view: page.view
         visible: page.eap === "tls"
-<<<<<<< HEAD
         label: "密钥密码"
-=======
-        label: "Key password"
->>>>>>> origin/main
         last: true
         SettingsTextField { view: page.view; secret: true; writeOnly: true; placeholder: "未变化"; onCommitted: function(v) { if (v !== "") page.setEapSecret("private-key-password", v) } }
       }
@@ -960,20 +815,14 @@ ColumnLayout {
       SettingsRow {
         view: page.view
         visible: client.editorAvailable
-<<<<<<< HEAD
         label: "高级设置"
-        detail: "802.1X, VPN options, and more, in NetworkManager's editor"
+        detail: "在 NetworkManager 编辑器中打开 802.1X、VPN 选项等"
         SettingsButton { view: page.view; label: "打开…"; onClicked: client.openEditor(client.detailUuid) }
-=======
-        label: "Advanced settings"
-        detail: "Opens NetworkManager's editor for 802.1X, VPN options, and more"
-        SettingsButton { view: page.view; label: "Open…"; onClicked: client.openEditor(client.detailUuid) }
->>>>>>> origin/main
       }
       SettingsRow {
         view: page.view
-        label: page.wifi ? "Forget This Network" : "Delete This Connection"
-        detail: page.confirmForget ? "This removes its saved settings." : ""
+        label: page.wifi ? "忘记此网络" : "删除此连接"
+        detail: page.confirmForget ? "这会删除它保存的设置。" : ""
         last: true
         Row {
           spacing: 8
@@ -981,7 +830,7 @@ ColumnLayout {
           SettingsButton {
             view: page.view
             primary: page.confirmForget
-            label: page.confirmForget ? (page.wifi ? "Forget" : "Delete") : (page.wifi ? "Forget…" : "Delete…")
+            label: page.confirmForget ? (page.wifi ? "忘记" : "删除") : (page.wifi ? "忘记…" : "删除…")
             onClicked: page.confirmForget ? client.forget(client.detailUuid) : page.confirmForget = true
           }
         }

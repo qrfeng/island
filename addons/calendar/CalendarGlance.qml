@@ -138,7 +138,7 @@ Item {
             anchors.left: bar.right
             anchors.leftMargin: 6
             anchors.verticalCenter: parent.verticalCenter
-            text: modelData.allDay ? "All day" : glance.calendar.timeText(modelData.start)
+            text: modelData.allDay ? "全天" : glance.calendar.timeText(modelData.start)
             color: glance.view.inkMuted
             size: glance.theme.size.callout
           }

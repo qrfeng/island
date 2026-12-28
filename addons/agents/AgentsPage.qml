@@ -132,7 +132,7 @@ ColumnLayout {
     }))
     var top = rows.slice(0, 4)
     var rest = rows.slice(4).reduce(function(sum, m) { return sum + m.value }, 0)
-    if (rest > 0) top.push({ label: "Other", value: rest, other: true })
+    if (rest > 0) top.push({ label: "其他", value: rest, other: true })
     return top.map(function(m, i) {
       return { label: m.label, value: m.value, color: m.other ? page.view.host.theme.system.gray : palette[i], text: tokens(m.value) }
     })
@@ -271,7 +271,7 @@ ColumnLayout {
               font.features: { "tnum": 1 }
             }
             Text {
-              text: "used"
+              text: "已用"
               color: page.view.textMuted
               font.family: page.view.host.theme.textFontFamily
               font.letterSpacing: page.view.host.theme.tracking(page.view.host.theme.textFontFamily, page.view.detailFontSize)
@@ -345,7 +345,7 @@ ColumnLayout {
         spacing: 2
         Text {
           width: parent.width
-          text: page.record ? "Limits Unavailable" : "Reading Limits…"
+          text: page.record ? "用量上限不可用" : "正在读取上限…"
           color: page.view.text
           font.family: page.view.host.theme.textFontFamily
           font.letterSpacing: page.view.host.theme.tracking(page.view.host.theme.textFontFamily, page.view.detailFontSize)

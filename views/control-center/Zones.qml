@@ -15,8 +15,8 @@ Item {
 
   readonly property int columns: ZoneModel.clampColumns(settings.controlCenterColumns)
   readonly property var definitions: [
-    { id: "controls", title: "Controls", icon: String.fromCodePoint(0xF062E), about: "Your switches and sliders" },
-    { id: "notifications", title: "Notifications", icon: String.fromCodePoint(0xF009A), about: "Your notification history" }
+    { id: "controls", title: "控制", icon: String.fromCodePoint(0xF062E), about: "你的开关与滑块" },
+    { id: "notifications", title: "通知", icon: String.fromCodePoint(0xF009A), about: "你的通知历史" }
   ].concat(host.addons.entries.reduce(function(list, entry) {
     // `zone: true` is a zone named for the addon, sized by what it shows.
     var own = entry.zones || (entry.zone ? [entry.zone === true ? {} : entry.zone] : [])

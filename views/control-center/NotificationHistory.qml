@@ -404,7 +404,7 @@ ColumnLayout {
               id: stackToggle
               anchors.left: parent.left
               anchors.bottom: parent.bottom
-              text: note.modelData.stackOpen ? "Show Less" : "Show " + (note.modelData.stackSize - 1) + " More"
+              text: note.modelData.stackOpen ? "收起" : "再显示 " + (note.modelData.stackSize - 1) + " 条"
               color: history.center.host.theme.accent
               font.family: history.center.host.theme.textFontFamily
               font.pixelSize: history.center.host.theme.size.subheadline

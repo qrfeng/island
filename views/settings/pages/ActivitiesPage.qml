@@ -60,7 +60,7 @@ ColumnLayout {
       font.weight: Font.DemiBold
     }
     Text {
-      text: page.enabledCount + " of " + page.activities.length + " on"
+      text: page.enabledCount + " / " + page.activities.length + " 已开启"
       color: page.view.textTertiary
       font.family: page.view.host.theme.textFontFamily
       font.features: { "tnum": 1 }

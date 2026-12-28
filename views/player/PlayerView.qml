@@ -281,8 +281,8 @@ Item {
         anchors.right: transport.left
         anchors.rightMargin: 46
         text: "󰒟"
-        name: !player.canShuffle && player.mpris ? "Shuffle isn't supported by " + String(player.mpris.identity || "this player")
-          : player.mpris && player.mpris.shuffle ? "Shuffle: on" : "Shuffle: off"
+        name: !player.canShuffle && player.mpris ? "不支持随机播放：" + String(player.mpris.identity || "此播放器")
+          : player.mpris && player.mpris.shuffle ? "随机播放：开" : "随机播放：关"
         color: player.mpris && player.mpris.shuffle ? player.host.nowPlaying.tint : player.host.theme.secondary
         font.pixelSize: player.host.theme.px(26)
         available: player.canShuffle
@@ -293,7 +293,7 @@ Item {
         anchors.left: transport.right
         anchors.leftMargin: 46
         text: "󰏌"
-        name: "Open " + (player.mpris ? String(player.mpris.identity || player.mpris.desktopEntry || "app") : "app")
+        name: "打开 " + (player.mpris ? String(player.mpris.identity || player.mpris.desktopEntry || "app") : "app")
         color: player.host.theme.secondary
         font.pixelSize: player.host.theme.px(26)
         available: player.canOpenApp

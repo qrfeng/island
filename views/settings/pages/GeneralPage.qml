@@ -16,22 +16,13 @@ ColumnLayout {
 
   SettingsGroup {
     view: page.view
-<<<<<<< HEAD
     title: "胶囊"
-=======
-    title: "Clock"
->>>>>>> origin/main
     SettingsRow {
       view: page.view
       icon: "󰅐"
       iconTint: page.system.orange
-<<<<<<< HEAD
       label: "时间格式"
       detail: "岛空闲时显示"
-=======
-      label: "Time format"
-      detail: "For the clock on the idle island"
->>>>>>> origin/main
       SettingsSegmented {
         view: page.view
         options: [{ label: "24-hour", value: true }, { label: "12-hour", value: false }]
@@ -43,16 +34,10 @@ ColumnLayout {
       view: page.view
       icon: "󰖙"
       iconTint: page.system.yellow
-<<<<<<< HEAD
       label: "显示上午/下午"
       detail: "显示在时间后，如 4:22 PM"
       visible: !page.view.settings.clock24h
-=======
-      label: "Show AM/PM"
-      detail: "Adds AM or PM after the time, as in 4:22 PM"
-      visible: !page.settings.clock24h
       searchable: !page.settings.clock24h
->>>>>>> origin/main
       SettingsSwitch {
         view: page.view
         checked: page.settings.clockAmPm
@@ -62,30 +47,23 @@ ColumnLayout {
     SettingsRow {
       view: page.view
       icon: "󰃰"
-<<<<<<< HEAD
       iconTint: "#30b0c7"
       label: "时钟样式"
       detail: "只显示时间，或附带星期/日期"
-=======
-      iconTint: page.system.cyan
-      label: "Clock style"
-      detail: "Adds the day or date next to the time, or stacks them"
       keywords: "date day weekday year numeric stacked"
-      last: true
->>>>>>> origin/main
       // The button names the style; the menu adds how each one looks now.
       SettingsPopUp {
         readonly property var names: ({
-          time: "Time only",
-          stackedDay: "Stacked: Time & Day",
-          stackedDate: "Stacked: Time & Date",
-          stackedFull: "Stacked: Time & Full Date",
-          day: "Day and time",
-          date: "Date and time",
-          short: "Day, date and time",
-          weekday: "Full weekday and time",
-          full: "Full date & year",
-          numeric: "Numeric date"
+          time: "仅时间",
+          stackedDay: "堆叠：时间与星期",
+          stackedDate: "堆叠：时间与日期",
+          stackedFull: "堆叠：时间与完整日期",
+          day: "星期与时间",
+          date: "日期与时间",
+          short: "星期、日期与时间",
+          weekday: "完整星期与时间",
+          full: "完整日期与年份",
+          numeric: "数字日期"
         })
         view: page.view
         options: page.view.host.clockFormats.map(function(format) {
@@ -95,7 +73,6 @@ ColumnLayout {
             : page.view.host.formatClock(page.view.host.clockDate, format)
           return { label: name + " · " + preview, short: name, value: format }
         })
-<<<<<<< HEAD
         value: page.view.settings.clockFormat
         onPicked: function(v) { page.view.settings.clockFormat = v }
       }
@@ -122,9 +99,9 @@ ColumnLayout {
       SettingsPopUp {
         view: page.view
         options: [
-          { label: "󰁌  Expand island (Glance)", short: "Expand", value: "expand" },
-          { label: "󰂚  Flanking capsules", short: "Capsules", value: "capsules" },
-          { label: "󰅖  Disabled", short: "Disabled", value: "none" }
+          { label: "󰁌  展开岛（速览）", short: "展开", value: "expand" },
+          { label: "󰂚  两侧胶囊", short: "胶囊", value: "capsules" },
+          { label: "󰅖  关闭", short: "关闭", value: "none" }
         ]
         value: page.view.settings.hoverStyle || (page.view.settings.hoverCapsules ? "capsules" : page.view.settings.hoverExpand ? "expand" : "none")
         onPicked: function(v) {
@@ -255,17 +232,12 @@ ColumnLayout {
         view: page.view
         checked: page.view.settings.glanceMediaSatelliteBorder !== false
         onToggled: function(on) { page.view.settings.glanceMediaSatelliteBorder = on }
-=======
-        value: page.settings.clockFormat
-        onPicked: function(v) { page.settings.clockFormat = v }
->>>>>>> origin/main
       }
     }
   }
 
   SettingsGroup {
     view: page.view
-<<<<<<< HEAD
     title: "悬停胶囊"
     visible: (page.view.settings.hoverStyle || (page.view.settings.hoverCapsules ? "capsules" : page.view.settings.hoverExpand ? "expand" : "none")) === "capsules"
     SettingsRow {
@@ -284,26 +256,16 @@ ColumnLayout {
       view: page.view
       icon: "󰂚"
       iconTint: page.system.orange
-      label: "Notifications"
+      label: "通知"
       detail: "显示历史条数"
-=======
-    title: "Windows"
-    SettingsRow {
-      view: page.view
-      icon: "󰍽"
-      iconTint: page.system.orange
-      label: "Right-click to hide"
-      detail: "Hide the island; the top edge of the screen brings it back"
->>>>>>> origin/main
       SettingsSwitch {
         view: page.view
-        checked: page.settings.hideOnRightClick
-        onToggled: function(on) { page.settings.hideOnRightClick = on }
+        checked: page.view.settings.capsuleNotifications !== false
+        onToggled: function(on) { page.view.settings.capsuleNotifications = on }
       }
     }
     SettingsRow {
       view: page.view
-<<<<<<< HEAD
       icon: "󰒓"
       iconTint: page.system.gray
       label: "系统"
@@ -374,17 +336,23 @@ ColumnLayout {
     title: "自动隐藏"
     SettingsRow {
       view: page.view
+      icon: "󰍽"
+      iconTint: page.system.orange
+      label: "右键隐藏"
+      detail: "隐藏岛；把鼠标移到屏幕顶部边缘可恢复"
+      SettingsSwitch {
+        view: page.view
+        checked: page.settings.hideOnRightClick
+        onToggled: function(on) { page.settings.hideOnRightClick = on }
+      }
+    }
+    SettingsRow {
+      view: page.view
       icon: "󰊓"
       iconTint: page.system.blue
       label: "有窗口全屏时"
       detail: "全屏应用和视频时滑走"
-=======
-      icon: "󰊓"
-      iconTint: page.system.blue
-      label: "Hide during fullscreen"
-      detail: "Slides away while a fullscreen app or video is showing"
       keywords: "autohide auto-hide"
->>>>>>> origin/main
       SettingsSwitch {
         view: page.view
         checked: page.settings.autoHideFullscreen
@@ -395,12 +363,8 @@ ColumnLayout {
       view: page.view
       icon: "󱇙"
       iconTint: page.system.green
-<<<<<<< HEAD
       label: "窗口铺满时"
       detail: "窗口铺满工作区时隐藏岛"
-=======
-      label: "Hide when windows are tiled"
-      detail: "Slides away while tiled windows fill the workspace"
       keywords: "autohide auto-hide tiling"
       SettingsSwitch {
         view: page.view
@@ -412,8 +376,8 @@ ColumnLayout {
       view: page.view
       icon: "󰖯"
       iconTint: page.system.indigo
-      label: "Hide when more than one window is open"
-      detail: "Slides away while the workspace has two or more windows"
+      label: "打开多个窗口时"
+      detail: "工作区有两个或更多窗口时滑走"
       keywords: "autohide auto-hide multiple windows"
       SettingsSwitch {
         view: page.view
@@ -425,10 +389,9 @@ ColumnLayout {
       view: page.view
       icon: "󰹑"
       iconTint: page.system.cyan
-      label: "Keep windows below the island"
-      detail: "Tiled windows leave room for the island"
+      label: "让窗口避开岛"
+      detail: "平铺窗口为岛留出空间"
       keywords: "gap margin overlap"
->>>>>>> origin/main
       last: true
       SettingsSwitch {
         view: page.view
@@ -440,16 +403,13 @@ ColumnLayout {
 
   SettingsGroup {
     view: page.view
-<<<<<<< HEAD
-    title: "Omarchy 菜单"
-=======
-    title: "Sound"
+    title: "声音"
     SettingsRow {
       view: page.view
       icon: "󰕾"
       iconTint: page.system.red
-      label: "Allow volume above 100%"
-      detail: "The slider, scroll wheel and volume keys reach 150%"
+      label: "允许音量超过 100%"
+      detail: "滑块、滚轮和音量键最高可到 150%"
       keywords: "volume boost overdrive loud louder 150 percent audio"
       last: true
       SettingsSwitch {
@@ -462,15 +422,14 @@ ColumnLayout {
 
   SettingsGroup {
     view: page.view
-    title: "Omarchy menu"
->>>>>>> origin/main
+    title: "Omarchy 菜单"
     SettingsRow {
       view: page.view
       icon: "󰀻"
       iconTint: page.system.blue
-<<<<<<< HEAD
       label: "搜索应用"
       detail: "在菜单里搜索时列出匹配的应用"
+      keywords: "applications launcher"
       last: true
       SettingsSwitch {
         view: page.view
@@ -488,7 +447,7 @@ ColumnLayout {
       icon: "󰢷"
       iconTint: "#5ac8fa"
       label: "玻璃外壳"
-      detail: Math.round(page.view.settings.glassOpacity * 100) + "% opaque · lower shows the blurred desktop more"
+      detail: Math.round(page.view.settings.glassOpacity * 100) + "% 不透明 · 越低越能透出模糊桌面"
     }
     Item {
       Layout.fillWidth: true
@@ -593,16 +552,6 @@ ColumnLayout {
         options: [{ label: "较快", value: 1 }, { label: "标准", value: 1.5 }, { label: "舒缓", value: 2 }]
         value: page.view.settings.motionScale
         onPicked: function(v) { page.view.settings.motionScale = v }
-=======
-      label: "Include apps in search"
-      detail: "Searching the menu also lists matching apps"
-      keywords: "applications launcher"
-      last: true
-      SettingsSwitch {
-        view: page.view
-        checked: page.settings.menuApps
-        onToggled: function(on) { page.settings.menuApps = on }
->>>>>>> origin/main
       }
     }
   }

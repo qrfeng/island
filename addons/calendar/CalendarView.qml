@@ -159,7 +159,7 @@ Item {
               cursorShape: Qt.PointingHandCursor
               onClicked: view.calendar.openMeeting(eventCard.modelData.meetingUrl)
             }
-            Tooltip { id: meetingTip; theme: view.theme; text: "Join meeting" }
+            Tooltip { id: meetingTip; theme: view.theme; text: "加入会议" }
           }
         }
       }
@@ -275,7 +275,7 @@ Item {
           cursorShape: Qt.PointingHandCursor
           onClicked: view.calendar.refreshNow()
         }
-        Tooltip { id: refreshTip; theme: view.theme; text: "Refresh calendars" }
+        Tooltip { id: refreshTip; theme: view.theme; text: "刷新日历" }
       }
       Row {
         opacity: monthHover.hovered ? 1 : 0

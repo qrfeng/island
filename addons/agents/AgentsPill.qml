@@ -209,7 +209,7 @@ Item {
             theme: pill.theme
             id: restTime
             anchors.right: parent.right
-            text: pill.phase === "asking" ? "Waiting" : pill.agents.timeText(pill.agents.turnTime)
+            text: pill.phase === "asking" ? "等待中" : pill.agents.timeText(pill.agents.turnTime)
             color: pill.ink
             font.family: pill.theme.textFontFamily
             font.pixelSize: pill.theme.size.body
@@ -267,7 +267,7 @@ Item {
             Text {
               id: doneWord
               anchors.verticalCenter: parent.verticalCenter
-              text: "Done"
+              text: "完成"
               color: pill.doneInk
               property real shown: pill.restDone ? 1 : 0
               Behavior on shown {
@@ -348,7 +348,7 @@ Item {
       model: ListModel { id: stepModel }
       readonly property var shown: {
         var all = pill.live && pill.live.steps ? pill.live.steps.slice() : []
-        if (pill.live && pill.live.state === "thinking") all.push({ id: "thinking", label: "Thinking…", status: "thinking" })
+        if (pill.live && pill.live.state === "thinking") all.push({ id: "thinking", label: "思考中…", status: "thinking" })
         return all.slice(-pill.agents.rows)
       }
       onShownChanged: sync()
@@ -614,7 +614,7 @@ Item {
             id: cardTitle
             width: Math.max(0, parent.width - (doneCounts.visible ? doneCounts.implicitWidth + 8 : 0))
             elide: card.kind === "run" ? Text.ElideRight : Text.ElideMiddle
-            text: card.kind === "done" ? "Done"
+            text: card.kind === "done" ? "完成"
               : card.kind === "ask" ? "Needs your input"
               : !card.step ? ""
               : card.kind === "run" ? (card.step.command || card.step.label || "")
@@ -631,8 +631,8 @@ Item {
             visible: card.kind === "done" && !!summary
             anchors.right: parent.right
             anchors.baseline: cardTitle.baseline
-            text: !summary ? "" : summary.steps + (summary.steps === 1 ? " step" : " steps")
-              + (summary.files ? " · " + summary.files + (summary.files === 1 ? " file" : " files") : "")
+            text: !summary ? "" : summary.steps + " 步"
+              + (summary.files ? " · " + summary.files + " 个文件" : "")
             color: pill.grayInk
             font.family: pill.theme.textFontFamily
             font.pixelSize: pill.theme.size.callout

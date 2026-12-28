@@ -100,7 +100,7 @@ ColumnLayout {
       SettingsPopUp {
         view: page.view
         enabled: !page.busy && !(page.on && page.displays.enabledCount <= 1)
-        options: [{ label: "扩展显示", value: true }, { label: "Off", value: false }]
+        options: [{ label: "扩展显示", value: true }, { label: "关闭", value: false }]
         value: page.on
         onPicked: function(value) { page.displays.setEnabled(page.entry.name, value) }
       }
@@ -132,7 +132,7 @@ ColumnLayout {
       view: page.view
       visible: page.on
       label: "分辨率"
-      detail: page.nativeSize ? "Panel native is " + (page.entry.transform % 2 === 1 ? page.nativeSize.height + " × " + page.nativeSize.width : page.nativeSize.width + " × " + page.nativeSize.height) : ""
+      detail: page.nativeSize ? "面板原生分辨率 " + (page.entry.transform % 2 === 1 ? page.nativeSize.height + " × " + page.nativeSize.width : page.nativeSize.width + " × " + page.nativeSize.height) : ""
       SettingsPopUp {
         view: page.view
         enabled: !page.busy
@@ -195,7 +195,7 @@ ColumnLayout {
     SettingsRow {
       view: page.view
       label: "文字大小"
-      detail: page.textNames[page.displays.textSize] || page.displays.textSize + " px"
+      detail: page.textNames[page.displays.textSize] || page.displays.textSize + " 像素"
       last: true
       PaneSlider {
         view: page.view
@@ -272,8 +272,8 @@ ColumnLayout {
     }
     SettingsRow {
       view: page.view
-      label: "10-bit color"
-      detail: "Smoother gradients. Some apps can't capture the screen in 10-bit."
+      label: "10-bit 色深"
+      detail: "渐变更平滑。部分应用无法捕获 10-bit 屏幕。"
       last: true
       SettingsSwitch {
         view: page.view

@@ -41,7 +41,7 @@ Item {
       spacing: 8
       Text {
         Layout.fillWidth: true
-        text: "Scale"
+        text: "缩放"
         color: cards.view.text
         font.family: cards.view.host.theme.textFontFamily
         font.letterSpacing: cards.view.host.theme.tracking(cards.view.host.theme.textFontFamily, cards.view.detailFontSize)
@@ -49,7 +49,7 @@ Item {
       }
       Text {
         visible: !!cards.current
-        text: cards.current ? "Looks like " + cards.size(cards.current) : ""
+        text: cards.current ? "当前显示为 " + cards.size(cards.current) : ""
         color: cards.view.textMuted
         font.family: cards.view.host.theme.textFontFamily
         font.letterSpacing: cards.view.host.theme.tracking(cards.view.host.theme.textFontFamily, cards.view.detailCaptionFontSize)

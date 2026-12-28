@@ -14,7 +14,7 @@ CcTile {
   iconFamily: addon.iconOf(entry.id).family
   title: entry.name
   checked: entry.enabled
-  subtitle: !entry.enabled ? "Off"
+  subtitle: !entry.enabled ? "关闭"
     : !entry.openable ? "On"
     : addon.keysById[entry.id] ? addon.keyText(addon.keysById[entry.id]) : "Open"
   onClicked: addon.activate(entry)

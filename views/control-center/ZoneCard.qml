@@ -155,9 +155,9 @@ Item {
         id: sizes
         readonly property real cell: 26
         readonly property var options: [
-          { label: "XS", value: "xsmall", tip: "Extra Small" },
-          { label: "S", value: "small", tip: "Small" },
-          { label: "M", value: "normal", tip: "Normal" }
+          { label: "XS", value: "xsmall", tip: "超小" },
+          { label: "S", value: "small", tip: "小" },
+          { label: "M", value: "normal", tip: "标准" }
         ]
         readonly property int current: {
           for (var i = 0; i < options.length; i++) if (options[i].value === zone.zoneSize) return i
@@ -302,9 +302,9 @@ Item {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
-            text: zone.addonOff ? zone.info.name + " is off"
-              : zone.tooNarrow ? zone.info.name + " needs a wider column"
-              : zone.addonRoot && !zone.bodyComponent ? "Nothing to show" : "Loading…"
+            text: zone.addonOff ? zone.info.name + " 已关闭"
+              : zone.tooNarrow ? zone.info.name + " 需要更宽的列"
+              : zone.addonRoot && !zone.bodyComponent ? "没有可显示内容" : "加载中…"
             color: zone.addonOff || zone.tooNarrow ? zone.center.text : zone.center.textMuted
             font.family: zone.center.host.theme.textFontFamily
             font.letterSpacing: zone.center.host.theme.tracking(zone.center.host.theme.textFontFamily, zone.center.host.theme.size.callout)
@@ -315,7 +315,7 @@ Item {
             visible: zone.addonOff || zone.tooNarrow
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
-            text: zone.addonOff ? "Turn On" : "Use fewer columns"
+            text: zone.addonOff ? "启用" : "减少列数"
             color: zone.addonOff ? zone.center.accent : zone.center.textMuted
             font.family: zone.center.host.theme.textFontFamily
             font.letterSpacing: zone.center.host.theme.tracking(zone.center.host.theme.textFontFamily, zone.center.host.theme.size.subheadline)
