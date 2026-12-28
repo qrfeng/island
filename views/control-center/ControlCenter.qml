@@ -146,7 +146,8 @@ ColumnLayout {
   // cascade still follows the tiles on screen after the user reorders them.
   readonly property var revealRanks: {
     var ranks = {}
-    var keys = controlLayout.visibleControlKeys
+    var keys = controlLayout ? controlLayout.visibleControlKeys : []
+    if (!keys) return ranks
     for (var i = 0; i < keys.length; i++) {
       if (!(keys[i] in ranks)) ranks[keys[i]] = i
     }
