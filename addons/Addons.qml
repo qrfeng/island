@@ -13,17 +13,40 @@ Item {
   // Each addon: id, name, icon (and its color, and optionally iconLayers drawn
   // in its place, see PaneIcon), description, whether it starts enabled, its
   // root file (relative to this folder), and its options
-  // ({ key, label, detail, type: "switch" | "popup" | "segmented" | "text",
-  // default, choices, placeholder, icon (a text field's leading glyph) }).
-  // `describedWith` ({ key, text }) shows that option in the description
+  // ({ key, label, detail, type: "switch" | "popup" | "segmented" | "text"
+  // | "button", default, choices, placeholder, icon (a text field's leading
+  // glyph) }). A button's label and press are the addon's own (its
+  // buttonLabel(key) and buttonPressed(key)).
+  // A popup option with `confirm`: a pick waits for Apply (see AddonsPage's
+  // pending), which the addon can hold off, saying why (its
+  // optionBlocked(key, value): "" when it can take it).
+  // `shortcutsWith` (a "with" choice): its shortcuts shown in Settings only
+  // with that one picked. `describedWith` ({ key, text }) shows that option in the description
   // once it's set, `text`'s %1 standing for its value. Its views' keybindings are tagged with its id in
-  // companion/bindings.sh.
+  // companion/bindings.sh. `zone` offers the addon as a zone of the control
+  // center (what it shows is the addon's own first view or Settings page, or
+  // a `zone` it draws, see Addon.qml): `true` for a zone named for the addon,
+  // else { title, minWidth } to name it differently, and to size it where the
+  // view's own width (less its padding) isn't what a column needs; it is
+  // shown only in columns at least `minWidth` wide. An addon with several
+  // lists them as `zones: [{ key, title, about, minWidth, editable }]`, `about`
+  // being its line in the add panel (else the addon's description).
+  // A new addon gets its zone with this one line, `zone: true`, none in its
+  // own files. Meetings, Keyboard Layout and Ask AI have none: nothing of
+  // theirs but a pill or a one-off answer is on screen to put in a column.
   readonly property var entries: [
+<<<<<<< HEAD
     { id: "weather", name: "天气", icon: "󰖐", color: "#1f8ef1", default: false, source: "weather/WeatherAddon.qml",
+=======
+    { id: "weather", name: "Weather", icon: "󰖐", color: "#1f8ef1", default: false, source: "weather/WeatherAddon.qml",
+      searchAliases: ["forecast"],
+      zone: { minWidth: 320 },
+>>>>>>> origin/main
       iconLayers: [
         { circle: true, color: "#ffd60a", x: 0.65, y: 0.37, size: 0.36 },
         { glyph: "󰅟", color: "#ffffff", opacity: 0.9, x: 0.45, y: 0.57, size: 0.74 }
       ],
+<<<<<<< HEAD
       description: "你所在城市的实时天气",
       describedWith: { key: "city", text: "%1 的当前天气" },
       options: [
@@ -32,18 +55,42 @@ Item {
           choices: [{ label: "°C", value: false }, { label: "°F", value: true }] }
       ] },
     { id: "calendar", name: "日历", icon: "󰃭", color: "#f7f7f7", default: false, source: "calendar/CalendarAddon.qml",
+=======
+      description: "Current conditions for your city, or for where you are",
+      describedWith: { key: "city", text: "Current conditions in %1" },
+      options: [
+        { key: "city", label: "City", detail: "Looked up on Open-Meteo", type: "text", default: "", placeholder: "e.g. Lisbon", icon: "󰟙" },
+        // Off to keep an empty City from asking a third party where you are.
+        { key: "autoLocate", label: "Find my location", detail: "With no city set, asks get.geojs.io (or ipwho.is) once, using your IP address", type: "switch", default: false },
+        { key: "fahrenheit", label: "Temperature", detail: "The unit shown on the island", type: "segmented", default: false,
+          choices: [{ label: "°C", value: false }, { label: "°F", value: true }] }
+      ] },
+    { id: "calendar", name: "Calendar", icon: "󰃭", color: "#f7f7f7", default: false, source: "calendar/CalendarAddon.qml",
+      searchAliases: ["events"],
+      zone: { minWidth: 400 },
+>>>>>>> origin/main
       iconLayers: [
         { rect: true, color: "#f2564f", x: 0.5, y: 0.13, width: 1, height: 0.36 },
         { date: "month", color: "#ffffff", weight: Font.Bold, x: 0.5, y: 0.17, size: 0.2 },
         { date: "day", color: "#2c2c2e", weight: Font.Light, x: 0.5, y: 0.63, size: 0.56 }
       ],
+<<<<<<< HEAD
       description: "本月日历与当日日程",
+=======
+      description: "This month and today's events",
+>>>>>>> origin/main
       options: [
         { key: "urls", label: "订阅日历", detail: "ICS 链接，用空格分隔", type: "text", default: "", placeholder: "https://…/basic.ics" }
       ] },
     // Before the timer, so a call holds the island over a countdown.
+<<<<<<< HEAD
     { id: "meetings", name: "会议", icon: "󰏲", color: "#30d158", default: false, source: "meetings/MeetingsAddon.qml",
       description: "岛内通话：静音与挂断",
+=======
+    { id: "meetings", name: "Meetings", icon: "󰏲", color: "#30d158", default: false, source: "meetings/MeetingsAddon.qml",
+      searchAliases: ["calls"],
+      description: "Your calls on the island, with mute and hang up",
+>>>>>>> origin/main
       options: [
         { key: "teams", label: "Teams", detail: "应用或浏览器里的通话与会议", type: "switch", default: true },
         { key: "zoom", label: "缩放", detail: "应用或浏览器里的会议", type: "switch", default: true },
@@ -51,7 +98,13 @@ Item {
         { key: "discord", label: "Discord", detail: "应用或浏览器里的通话和语音频道", type: "switch", default: false },
         { key: "slack", label: "Slack", detail: "应用或浏览器里的语音开黑", type: "switch", default: true }
       ] },
+<<<<<<< HEAD
     { id: "timer", name: "计时器", icon: "󰔛", color: "#1c1c1e", default: false, source: "timer/TimerAddon.qml",
+=======
+    { id: "timer", name: "Timer", icon: "󰔛", color: "#1c1c1e", default: false, source: "timer/TimerAddon.qml",
+      searchAliases: ["countdown"],
+      zone: { minWidth: 340 },
+>>>>>>> origin/main
       iconLayers: [
         { rect: true, color: "#ff9f0a", x: 0.5, y: 0.13, width: 0.2, height: 0.08, radius: 0.5 },
         { circle: true, color: "#ff9f0a", x: 0.5, y: 0.56, size: 0.68 },
@@ -59,8 +112,15 @@ Item {
         { rect: true, color: "#ffffff", x: 0.5, y: 0.47, width: 0.07, height: 0.2, radius: 0.5 },
         { circle: true, color: "#ffffff", x: 0.5, y: 0.56, size: 0.1 }
       ],
+<<<<<<< HEAD
       description: "在胶囊上显示倒计时" },
     { id: "stats", name: "资源监控", icon: "󰓅", color: "#232325", default: true, source: "stats/StatsAddon.qml",
+=======
+      description: "A countdown on the island" },
+    { id: "stats", name: "System Stats", icon: "󰓅", color: "#232325", default: true, source: "stats/StatsAddon.qml",
+      searchAliases: ["activity monitor", "system monitor"],
+      zone: { minWidth: 300 },
+>>>>>>> origin/main
       // Activity Monitor's: a red and a blue wave either side of a line,
       // over a faint grid.
       iconLayers: [1, 2, 3, 4, 5, 6, 7].reduce(function(grid, n) {
@@ -76,12 +136,15 @@ Item {
       ]),
       description: "CPU、内存、GPU、磁盘实时用量" },
     { id: "displays", name: "Displays", icon: "󰖨", color: "#0a84ff", default: true, source: "displays/DisplaysAddon.qml",
+      searchAliases: ["monitors", "screens"],
+      zone: { minWidth: 480 },
       // macOS's: a white sun, a disc ringed by eight rounded rays.
       iconLayers: [{ circle: true, color: "#ffffff", x: 0.5, y: 0.5, size: 0.32 }]
         .concat([0, 1, 2, 3, 4, 5, 6, 7].map(function(i) {
           var a = i * Math.PI / 4, c = Math.cos(a), s = Math.sin(a)
           return { line: [[0.5 + 0.25 * c, 0.5 + 0.25 * s], [0.5 + 0.33 * c, 0.5 + 0.33 * s]], color: "#ffffff", width: 0.075 }
         })),
+<<<<<<< HEAD
       description: "排列显示器并设置模式" },
     { id: "inputmethod", name: "输入法", icon: "󰍛", color: "#5ac8fa", default: true,
       source: "inputmethod/InputMethodAddon.qml",
@@ -187,6 +250,12 @@ Item {
             { label: "30天后", value: "After 30 days" }, { label: "90天后", value: "After 90 days" }] }
       ] },
     { id: "tray", name: "系统托盘", icon: "󰀻", color: "#5e5ce6", default: false, source: "tray/TrayAddon.qml",
+=======
+      description: "Arrange your monitors and set their resolution and scale" },
+    { id: "tray", name: "System Tray", icon: "󰀻", color: "#5e5ce6", default: false, source: "tray/TrayAddon.qml",
+      searchAliases: ["tray"],
+      zone: { minWidth: 260 },
+>>>>>>> origin/main
       iconLayers: [
         { rect: true, color: "#ffffff", opacity: 0.95, x: 0.5, y: 0.26, width: 0.8, height: 0.14, radius: 0.5 },
         { circle: true, color: "#34c759", x: 0.56, y: 0.26, size: 0.07 },
@@ -198,8 +267,16 @@ Item {
         { rect: true, color: "#ffffff", x: 0.66, y: 0.61, width: 0.34, height: 0.05, radius: 0.5 },
         { rect: true, color: "#c7c7cc", x: 0.66, y: 0.75, width: 0.34, height: 0.05, radius: 0.5 }
       ],
+<<<<<<< HEAD
       description: "应用托盘图标与菜单" },
     { id: "plugins", name: "插件", icon: "󰐱", color: "#ff9f0a", default: false, source: "plugins/PluginsAddon.qml",
+=======
+      description: "Your apps' tray icons and menus" },
+    { id: "plugins", name: "Plugins", icon: "󰐱", color: "#ff9f0a", default: true, source: "plugins/PluginsAddon.qml",
+      zones: [
+        { key: "pinned", title: "Plugins", about: "The plugins you pin, as tiles", minWidth: 260, editable: true }
+      ],
+>>>>>>> origin/main
       iconLayers: [
         { rect: true, color: "#ffffff", x: 0.33, y: 0.33, width: 0.3, height: 0.3, radius: 0.28 },
         { rect: true, color: "#ffffff", x: 0.67, y: 0.33, width: 0.3, height: 0.3, radius: 0.28 },
@@ -207,8 +284,14 @@ Item {
         { rect: true, color: "#ffffff", opacity: 0.4, x: 0.67, y: 0.67, width: 0.3, height: 0.3, radius: 0.28 },
         { glyph: "󰐕", color: "#ffffff", x: 0.67, y: 0.67, size: 0.28 }
       ],
+<<<<<<< HEAD
       description: "打开并切换 Omarchy 插件" },
     { id: "keyboard", name: "键盘布局", icon: "󰌌", color: "#30b0c7", default: false, source: "keyboard/KeyboardAddon.qml",
+=======
+      description: "Open and switch between Omarchy plugins" },
+    { id: "keyboard", name: "Keyboard Layout", icon: "󰌌", color: "#30b0c7", default: false, source: "keyboard/KeyboardAddon.qml",
+      searchAliases: ["layout"],
+>>>>>>> origin/main
       iconLayers: [{ rect: true, color: "#ffffff", x: 0.5, y: 0.55, width: 0.8, height: 0.5, radius: 0.16 }]
         .concat([0.41, 0.55].reduce(function(keys, y) {
           return keys.concat([0.23, 0.365, 0.5, 0.635, 0.77].map(function(x) {
@@ -216,6 +299,7 @@ Item {
           }))
         }, []))
         .concat([{ rect: true, color: "#a9bcc2", x: 0.5, y: 0.69, width: 0.5, height: 0.09, radius: 0.4 }]),
+<<<<<<< HEAD
       description: "键盘布局切换时在胶囊上显示" },
     // All Models' robot; its Settings pane takes the picked agent's logo.
     { id: "agents", name: "Agents", icon: "󰚩", color: "#5e5ce6", default: false, source: "agents/AgentsAddon.qml",
@@ -226,6 +310,27 @@ Item {
           choices: [{ label: "Claude", value: "claude" }, { label: "Codex", value: "codex" }, { label: "All Models", value: "all" }] }
       ] },
     { id: "ask", name: "问 AI", icon: "󰚩", color: "#000000", default: true, source: "ask/AskAddon.qml",
+=======
+      description: "Shows the layout on the island when it changes",
+      options: [
+        { key: "clockCode", label: "Layout beside the clock", detail: "Its code (\"US\") next to the resting clock, with 2+ layouts", type: "switch", default: false }
+      ] },
+    // All Models' robot; its Settings pane takes the picked agent's logo.
+    { id: "agents", name: "Agents", icon: "󰚩", color: "#5e5ce6", default: false, source: "agents/AgentsAddon.qml",
+      searchAliases: ["ai agents"],
+      zone: { minWidth: 340 },
+      description: "Usage limits, tokens by day, and your coding agents at work",
+      options: [
+        { key: "live", label: "Live activity", detail: "Shows Claude Code's and Codex's steps on the island while they work", type: "switch", default: true },
+        { key: "expandedPill", label: "Expanded live activity", detail: "Grows the pill into the turn's steps when hovered, or when the agent asks you something", type: "switch", default: false },
+        { key: "agent", label: "Agent", detail: "The tabs to show; Ctrl+click to pick more than one", type: "popup", multiSelect: true, default: "claude",
+          choices: [{ label: "Claude", value: "claude" }, { label: "Codex", value: "codex" }, { label: "Gemini", value: "agy" }, { label: "All Models", value: "all" }] }
+      ] },
+    { id: "ask", name: "Ask AI", icon: "󰚩", color: "#000000", default: true, source: "ask/AskAddon.qml",
+      searchAliases: ["ask ai"],
+      // Its keybinding opens Google's hub: shown with Google only.
+      shortcutsWith: "google",
+>>>>>>> origin/main
       // Siri's: a glass sphere on black, with a ribbon of light across it,
       // white in the middle and tinted orange and blue at its edges.
       iconLayers: [
@@ -239,10 +344,38 @@ Item {
         siriWave(0.24, 0.76, 0, "#ffffff", 0.55, 0.045),
         siriWave(0.34, 0.66, 0, "#ffffff", 0.95, 0.03)
       ],
+<<<<<<< HEAD
       description: "启动器的问题由 Pi 在 island 内回答",
       options: [
         { key: "web", label: "联网搜索", detail: "可联网查证：更慢，只搜索和阅读网页", type: "switch", default: true },
         { key: "menuSearch", label: "Omarchy 菜单", detail: "在 Omarchy 菜单里也能搜索和提问", type: "switch", default: false }
+=======
+      description: "Answers questions from the app launcher on the island",
+      options: [
+        { key: "with", label: "Ask with", detail: "Google needs nothing; the AIs use the tool you're signed in to", type: "popup", default: "google", confirm: true,
+          choices: [{ label: "Google (AI Overview)", value: "google" }, { label: "Claude", value: "claude" }, { label: "Codex", value: "codex" }, { label: "Gemini", value: "gemini" }] },
+        { key: "webkit", label: "WebKit", detail: "Google's answers are read in WebKitGTK, which isn't installed", type: "button", visibleWith: "google" },
+        { key: "geminiModel", label: "Gemini model", detail: "Faster answers, or more reasoning", type: "popup", default: "gemini-3.8-flash-low", visibleWith: "gemini",
+          choices: [
+            { label: "Gemini 3.8 Flash Low (Fastest)", value: "gemini-3.8-flash-low" },
+            { label: "Gemini 3.8 Flash Medium (Balanced)", value: "gemini-3.8-flash-medium" },
+            { label: "Gemini 3.8 Flash High (Deep Thinking)", value: "gemini-3.8-flash-high" }
+          ] },
+        { key: "claudeModel", label: "Claude model", detail: "Faster answers, or more reasoning", type: "popup", default: "haiku", visibleWith: "claude",
+          choices: [
+            { label: "Claude Haiku (Fastest)", value: "haiku" },
+            { label: "Claude Sonnet (Balanced)", value: "sonnet" },
+            { label: "Claude Opus (Deep Thinking)", value: "opus" }
+          ] },
+        { key: "codexModel", label: "Codex Model", detail: "Model profile for Codex", type: "popup", default: "gpt-5.6-terra", visibleWith: "codex",
+          choices: [
+            { label: "GPT-5.6 Luna (Fastest)", value: "gpt-5.6-luna" },
+            { label: "GPT-5.6 Terra (Balanced)", value: "gpt-5.6-terra" },
+            { label: "GPT-5.6 Sol (Deep Thinking)", value: "gpt-5.6-sol" },
+            { label: "GPT-6 Sol (Next-Gen)", value: "gpt-6-sol" }
+          ] },
+        { key: "menuSearch", label: "Omarchy Menu", detail: "Also search and ask from the Omarchy menu", type: "switch", default: false }
+>>>>>>> origin/main
       ] }
   ]
 
@@ -296,6 +429,7 @@ Item {
     settings.addonOptions = next
   }
 
+<<<<<<< HEAD
   // Ask AI was core, set by `askAi` ("claude", "chatgpt" for Codex, or
   // "none" for off): carried over once to its addon, then cleared. Late,
   // so the addon settings it fills in are loaded first.
@@ -310,13 +444,15 @@ Item {
     settings.askAi = ""
   }
 
+=======
+>>>>>>> origin/main
   // A disabled addon's keybindings are switched off in island-bindings.lua,
   // their keys kept (see companion/bindings.sh). Synced on start and on
   // each change; the script does nothing when the list is unchanged.
   readonly property string enabledIds: entries.filter(function(e) { return addons.isEnabled(e.id) })
     .map(function(e) { return e.id }).join(",")
   onEnabledIdsChanged: syncBindings()
-  Component.onCompleted: { syncBindings(); Qt.callLater(migrateAsk) }
+  Component.onCompleted: syncBindings()
   property bool bindingsStale: false
   Process {
     id: bindingSync
@@ -331,6 +467,7 @@ Item {
 
   // The enabled addons' roots, in registry order.
   property var loaded: []
+  onLoadedChanged: queueAddonOpen()
   function collect() {
     var roots = []
     for (var i = 0; i < slots.count; i++) {
@@ -350,6 +487,10 @@ Item {
       Component.onCompleted: load()
       function load() {
         if (!wanted) { source = ""; return }
+        // Already made: onWantedChanged and Component.onCompleted both call
+        // this, and making it again drops the root that zones, pages and the
+        // sampler already hold.
+        if (item) return
         var e = modelData
         slot.setSource(String(Qt.resolvedUrl(e.source)).replace(/^qs:/, "file:"), {
           host: addons.host,
@@ -361,9 +502,11 @@ Item {
         })
       }
       onItemChanged: addons.collect()
+      onStatusChanged: if (status === Loader.Error) addons.queueAddonOpen()
     }
   }
 
+<<<<<<< HEAD
   // A `qs:`/`file:` URL as the path on disk it names, for spawning processes.
   // Restored after the upstream merge of 2026-11-05 dropped it: stats, todos,
   // missions and usage all spawn a script through it.
@@ -374,21 +517,113 @@ Item {
     return decodeURIComponent(s)
   }
 
+=======
+  // Whether an option shows, when the addon decides (its optionShown(key)).
+  function optionShown(id, key) {
+    var own = root(id)
+    return own && own.optionShown ? own.optionShown(key) : true
+  }
+  // Why a choice can't be applied yet, or "" (see `confirm`).
+  function optionBlocked(id, key, value) {
+    var own = root(id)
+    return own && own.optionBlocked ? own.optionBlocked(key, value) : ""
+  }
+  // A "button" option's label, and its press, both the addon's own.
+  function buttonLabel(id, key) {
+    var own = root(id)
+    return own && own.buttonLabel ? own.buttonLabel(key) : ""
+  }
+  function pressButton(id, key) {
+    var own = root(id)
+    if (own && own.buttonPressed) own.buttonPressed(key)
+  }
+>>>>>>> origin/main
   // An enabled addon's root by id, or null.
   function root(id) {
     for (var i = 0; i < loaded.length; i++) if (loaded[i].addon.id === id) return loaded[i]
     return null
   }
 
-  // The enabled addons' launcher rows for the typed text (see Addon.qml),
-  // and what they add to its placeholder.
-  function launcherRows(text) {
-    var rows = []
-    for (var i = 0; i < loaded.length; i++) {
-      var row = loaded[i].launcherRow(text)
-      if (row) rows.push(Object.assign({ addonRow: true }, row))
+  property string requestedAddon: ""
+  Connections {
+    target: addons.host
+    function onSurfaceNamesChanged() { addons.queueAddonOpen() }
+    function onViewChanged() { addons.requestedAddon = "" }
+  }
+  function queueAddonOpen() {
+    if (requestedAddon) Qt.callLater(finishAddonOpen)
+  }
+  function openAddon(id) {
+    requestedAddon = id
+    if (!isEnabled(id)) setEnabled(id, true)
+    queueAddonOpen()
+  }
+  function finishAddonOpen() {
+    var id = requestedAddon
+    if (!id) return
+    var addon = root(id)
+    if (!addon) {
+      var slot = slots.itemAt(entries.findIndex(entry => entry.id === id))
+      if (slot?.status === Loader.Error) {
+        requestedAddon = ""
+        host.openSettings("Addons", id)
+      }
+      return
     }
-    return rows
+    // A view sharing the addon's ID is its entry point. Ask AI's answer,
+    // for example, needs a question and is opened by its own action.
+    if (addon.views.some(view => view.name === id)) {
+      if (!host.surfaceOpenFor(id)) return
+      requestedAddon = ""
+      host.view = id
+    } else {
+      requestedAddon = ""
+      if (addon.settingsPages.length) host.openSettings(addon.settingsPages[0].title)
+      else host.openSettings("Addons", id)
+    }
+  }
+
+  function addonSearchRow(entry, query) {
+    var names = [entry.id, entry.name].concat(entry.searchAliases || []).map(name => name.toLowerCase())
+    if (!names.some(name => name.includes(query))) return null
+    return {
+      addonRow: true, label: entry.name, glyph: entry.icon, tile: entry.color,
+      detail: entry.id && !isEnabled(entry.id) ? "Enable and Open" : "Island Addon",
+      first: names.includes(query),
+      run: function() {
+        if (entry.id) addons.openAddon(entry.id)
+        else host.openSettings("Addons")
+      }
+    }
+  }
+
+  function searchResults(text, results, includeQuestions, includeAddons) {
+    var query = text.trim().toLowerCase()
+    // Pictures pasted in: only the rows that ask about them (Ask's), typed
+    // words or not; nothing else would take pictures.
+    if (includeQuestions && (host.searchImages || []).length) {
+      var asking = []
+      for (var k = 0; k < loaded.length; k++) {
+        var picturesRow = loaded[k].launcherRow(text.trim())
+        if (picturesRow) asking.push(Object.assign({ addonRow: true }, picturesRow))
+      }
+      return asking
+    }
+    if (!query) return results
+    var rows = []
+    if (includeAddons) {
+      var catalog = { id: "", name: "Addons", icon: "󰐕", color: "#0a84ff",
+        searchAliases: ["addon", "add-ons", "extensions"] }
+      rows = [catalog].concat(entries).map(entry => addonSearchRow(entry, query)).filter(Boolean)
+    }
+    if (includeQuestions) {
+      for (var i = 0; i < loaded.length; i++) {
+        var row = loaded[i].launcherRow(text)
+        if (row) rows.push(Object.assign({ addonRow: true }, row))
+      }
+    }
+    var first = rows.filter(row => row.first)
+    return first.concat(results, rows.filter(row => !row.first))
   }
   readonly property var launcherHints: loaded.map(function(own) { return own.launcherHint })
     .filter(function(hint) { return hint !== "" })
@@ -414,6 +649,13 @@ Item {
       if (!first) first = loaded[i]
     }
     return first
+  }
+
+  // The addon whose background work rings the island (see Addon's `halo`),
+  // if any: the first in registry order.
+  readonly property var halo: {
+    for (var i = 0; i < loaded.length; i++) if (loaded[i].halo) return loaded[i]
+    return null
   }
 
   // Every enabled addon's views, and its control center tiles keyed

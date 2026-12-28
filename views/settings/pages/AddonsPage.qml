@@ -8,11 +8,37 @@ ColumnLayout {
   id: page
   required property var view
   readonly property var addons: view.host.addons
-  visible: view.currentPage === "Addons"
+  readonly property string settingsPageName: "Addons"
+  visible: view.currentPage === settingsPageName
   Layout.fillWidth: true
-  spacing: 20
+  spacing: page.view.groupSpacing
 
   property string expanded: ""
+  property string requestedAddon: ""
+  // Picks of `confirm` options waiting for Apply ("id/key": value); what
+  // shows meanwhile (the rows of that choice too) is the pick.
+  property var pending: ({})
+  function shownOption(id, key) {
+    var k = id + "/" + key
+    return pending.hasOwnProperty(k) ? pending[k] : addons.option(id, key)
+  }
+  // An addon's picks applied (those it can take now: see optionBlocked).
+  function applyPending(id) {
+    var next = Object.assign({}, pending)
+    for (var k in pending) {
+      var key = k.slice(id.length + 1)
+      if (k.indexOf(id + "/") !== 0 || addons.optionBlocked(id, key, pending[k])) continue
+      addons.setOption(id, key, pending[k])
+      delete next[k]
+    }
+    pending = next
+  }
+  function setPending(id, key, value) {
+    var next = Object.assign({}, pending)
+    if (value === addons.option(id, key)) delete next[id + "/" + key]
+    else next[id + "/" + key] = value
+    pending = next
+  }
   // An addon option's control, whatever kind, so they line up in its card.
   readonly property int optionWidth: 200
   // An addon asked to be shown (host.openSettings("Addons", id)) opens with
@@ -24,7 +50,7 @@ ColumnLayout {
   Component.onCompleted: takeAddon()
   function takeAddon() {
     if (view.host.settingsAddon === "") return
-    expanded = view.host.settingsAddon
+    expanded = requestedAddon = view.host.settingsAddon
     view.host.settingsAddon = ""
   }
 
@@ -48,7 +74,16 @@ ColumnLayout {
           required property int index
           readonly property bool on: page.addons.isEnabled(modelData.id)
           readonly property var options: modelData.options || []
-          readonly property var shortcuts: page.view.keybinds ? page.view.keybinds.addonEntries(modelData.id) : []
+          readonly property var shortcuts: !page.view.keybinds ? []
+            : modelData.shortcutsWith && page.shownOption(modelData.id, "with") !== modelData.shortcutsWith ? []
+            : page.view.keybinds.addonEntries(modelData.id)
+          // Options that wait for Apply (see `confirm`), and those picked,
+          // waiting.
+          readonly property bool confirms: options.some(function(o) { return !!o.confirm })
+          readonly property var waiting: options.filter(function(o) {
+            var k = modelData.id + "/" + o.key
+            return o.confirm && page.pending.hasOwnProperty(k) && page.pending[k] !== page.addons.option(modelData.id, o.key)
+          })
           // Only an enabled addon has its options and shortcuts to open.
           readonly property bool hasOptions: on && (options.length > 0 || shortcuts.length > 0)
           readonly property bool open: hasOptions && page.expanded === modelData.id
@@ -56,10 +91,30 @@ ColumnLayout {
           readonly property bool last: index === group.items.length - 1
           spacing: 0
 
+          Timer {
+            // A search result can open Settings from cold. Wait for its
+            // page and row geometry before scrolling to the requested card.
+            interval: page.view.host.theme.motionDuration("standard")
+            running: page.visible && page.view.active && page.requestedAddon === addon.modelData.id
+            onTriggered: {
+              page.view.revealSettingsItem(entryRow)
+              page.requestedAddon = ""
+            }
+          }
+
           Item {
             id: entryRow
             Layout.fillWidth: true
-            implicitHeight: Math.max(54, entryText.implicitHeight + 20)
+            // As every Settings row: at least 48, 8 over and under the text.
+            implicitHeight: Math.max(48, entryText.implicitHeight + 16)
+
+            Rectangle {
+              anchors.fill: parent
+              anchors.margins: 4
+              radius: page.view.host.theme.radii.large
+              visible: !addon.on && page.expanded === addon.modelData.id
+              color: page.view.host.theme.accentFill("soft")
+            }
 
             HoverHandler { id: rowHover }
             MouseArea {
@@ -72,10 +127,12 @@ ColumnLayout {
             PaneIcon {
               id: entryIcon
               view: page.view
-              x: 14
+              x: 12
               anchors.verticalCenter: parent.verticalCenter
-              width: 32
-              height: 32
+              width: 24
+              height: 24
+              // Drawn in its layers: some addons' flat colour (Calendar's
+              // white) wouldn't hold a white glyph.
               glyph: addon.modelData.icon || ""
               layers: addon.modelData.iconLayers || []
               tint: addon.modelData.color || page.view.accent
@@ -83,9 +140,9 @@ ColumnLayout {
             Column {
               id: entryText
               anchors.left: entryIcon.right
-              anchors.leftMargin: 14
+              anchors.leftMargin: 12
               anchors.right: entryControls.left
-              anchors.rightMargin: 16
+              anchors.rightMargin: 12
               anchors.verticalCenter: parent.verticalCenter
               spacing: 2
               Text {
@@ -94,9 +151,8 @@ ColumnLayout {
                 elide: Text.ElideRight
                 color: page.view.text
                 font.family: page.view.host.theme.textFontFamily
-                font.letterSpacing: page.view.host.theme.tracking(page.view.host.theme.textFontFamily, page.view.host.theme.px(15))
-                font.pixelSize: page.view.host.theme.px(15)
-                font.weight: Font.Medium
+                font.letterSpacing: page.view.host.theme.tracking(page.view.host.theme.textFontFamily, page.view.rowTitleFontSize)
+                font.pixelSize: page.view.rowTitleFontSize
               }
               Text {
                 width: parent.width
@@ -104,19 +160,17 @@ ColumnLayout {
                 readonly property var describedWith: addon.modelData.describedWith
                 readonly property string shown: describedWith ? String(page.addons.option(addon.modelData.id, describedWith.key) || "") : ""
                 text: shown !== "" ? describedWith.text.arg(shown) : addon.modelData.description || ""
-                wrapMode: Text.WordWrap
-                maximumLineCount: 2
                 elide: Text.ElideRight
                 color: page.view.textMuted
                 font.family: page.view.host.theme.textFontFamily
-                font.letterSpacing: page.view.host.theme.tracking(page.view.host.theme.textFontFamily, page.view.detailFontSize)
-                font.pixelSize: page.view.detailFontSize
+                font.letterSpacing: page.view.host.theme.tracking(page.view.host.theme.textFontFamily, page.view.detailCaptionFontSize)
+                font.pixelSize: page.view.detailCaptionFontSize
               }
             }
             Row {
               id: entryControls
               anchors.right: parent.right
-              anchors.rightMargin: 14
+              anchors.rightMargin: 12
               anchors.verticalCenter: parent.verticalCenter
               spacing: 10
               // Remove waits for the row to be hovered (or opened), as in
@@ -142,18 +196,15 @@ ColumnLayout {
               }
               // Only added addons have options, so only their group keeps a
               // slot for it and the buttons line up in both.
-              Text {
+              Chevron {
                 visible: group.modelData.on
                 anchors.verticalCenter: parent.verticalCenter
                 width: 12
-                horizontalAlignment: Text.AlignHCenter
                 opacity: addon.hasOptions ? (rowHover.hovered || addon.open ? 1 : 0.55) : 0
-                text: "󰅂"
-                rotation: addon.open ? 90 : 0
+                theme: page.view.host.theme
+                open: addon.open
                 color: page.view.textMuted
-                font.family: page.view.host.theme.fontFamily
-                font.pixelSize: page.view.host.theme.px(14)
-                Behavior on rotation { MotionAnimation { theme: page.view.host.theme; pace: "standard" } }
+                pixelSize: page.view.host.theme.px(14)
               }
             }
           }
@@ -163,8 +214,8 @@ ColumnLayout {
             visible: addon.open
             Layout.fillWidth: true
             Layout.leftMargin: entryText.x
-            Layout.rightMargin: 16
-            Layout.bottomMargin: 16
+            Layout.rightMargin: 12
+            Layout.bottomMargin: addon.confirms ? 10 : 12
             Layout.preferredHeight: optionList.implicitHeight
             radius: page.view.host.theme.radii.large
             color: page.view.host.theme.solid("quiet")
@@ -180,8 +231,10 @@ ColumnLayout {
                   required property var modelData
                   required property int index
                   readonly property var value: page.addons.option(addon.modelData.id, modelData.key)
-                  // An option for one choice of "with" (Ask AI's model for its AI).
-                  visible: !modelData.visibleWith || page.addons.option(addon.modelData.id, "with") === modelData.visibleWith
+                  // An option for one choice of "with" (Ask AI's model for its AI),
+                  // or one the addon shows only at times.
+                  visible: (!modelData.visibleWith || page.shownOption(addon.modelData.id, "with") === modelData.visibleWith)
+                    && page.addons.optionShown(addon.modelData.id, modelData.key)
                   function pick(value) { page.addons.setOption(addon.modelData.id, modelData.key, value) }
                   view: page.view
                   label: modelData.label || modelData.key
@@ -190,13 +243,23 @@ ColumnLayout {
                   Loader {
                     sourceComponent: optionRow.modelData.type === "popup" ? popUpOption
                       : optionRow.modelData.type === "segmented" ? segmentedOption
-                      : optionRow.modelData.type === "text" ? textOption : switchOption
+                      : optionRow.modelData.type === "text" ? textOption
+                      : optionRow.modelData.type === "button" ? buttonOption : switchOption
                     Component {
                       id: switchOption
                       SettingsSwitch {
                         view: page.view
                         checked: !!optionRow.value
                         onToggled: function(on) { optionRow.pick(on) }
+                      }
+                    }
+                    // A button: its label and press are the addon's own.
+                    Component {
+                      id: buttonOption
+                      SettingsButton {
+                        view: page.view
+                        label: page.addons.buttonLabel(addon.modelData.id, optionRow.modelData.key) || optionRow.modelData.label
+                        onClicked: page.addons.pressButton(addon.modelData.id, optionRow.modelData.key)
                       }
                     }
                     Component {
@@ -210,14 +273,19 @@ ColumnLayout {
                         onCommitted: function(v) { optionRow.pick(v) }
                       }
                     }
+                    // (With `confirm`: the pick waits for the card's Apply.)
                     Component {
                       id: popUpOption
                       SettingsPopUp {
                         view: page.view
                         minWidth: page.optionWidth
                         options: optionRow.modelData.choices || []
-                        value: optionRow.value
-                        onPicked: function(v) { optionRow.pick(v) }
+                        multiSelect: optionRow.modelData.multiSelect === true
+                        value: page.shownOption(addon.modelData.id, optionRow.modelData.key)
+                        onPicked: function(v) {
+                          if (optionRow.modelData.confirm) page.setPending(addon.modelData.id, optionRow.modelData.key, v)
+                          else optionRow.pick(v)
+                        }
                       }
                     }
                     Component {
@@ -251,10 +319,45 @@ ColumnLayout {
               }
             }
           }
-          // The hairline between addons, across the whole group.
+          // Apply, under the options on the right, for an addon whose picks
+          // wait for it: dimmed with none waiting, or one it can't take yet,
+          // why beside it ("Install WebKit first": Google without WebKit).
+          Row {
+            visible: addon.open && addon.confirms
+            Layout.alignment: Qt.AlignRight
+            Layout.rightMargin: 12
+            Layout.bottomMargin: 12
+            spacing: 10
+            readonly property string blocked: {
+              for (var i = 0; i < addon.waiting.length; i++) {
+                var why = page.addons.optionBlocked(addon.modelData.id, addon.waiting[i].key, page.pending[addon.modelData.id + "/" + addon.waiting[i].key])
+                if (why) return why
+              }
+              return ""
+            }
+            Text {
+              visible: parent.blocked !== ""
+              anchors.verticalCenter: parent.verticalCenter
+              text: parent.blocked
+              color: page.view.textMuted
+              font.family: page.view.host.theme.textFontFamily
+              font.letterSpacing: page.view.host.theme.tracking(page.view.host.theme.textFontFamily, page.view.detailCaptionFontSize)
+              font.pixelSize: page.view.detailCaptionFontSize
+            }
+            StoreButton {
+              anchors.verticalCenter: parent.verticalCenter
+              view: page.view
+              label: "Apply"
+              glyph: "󰄬"
+              enabled: addon.waiting.length > 0 && parent.blocked === ""
+              onClicked: page.applyPending(addon.modelData.id)
+            }
+          }
+          // The hairline between addons, inset past the icon as the rows'.
           Rectangle {
             visible: !addon.last
             Layout.fillWidth: true
+            Layout.leftMargin: entryText.x
             Layout.preferredHeight: 1
             color: page.view.divider
           }

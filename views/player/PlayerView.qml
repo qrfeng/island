@@ -1,14 +1,15 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Io
+import Quickshell.Hyprland
 import Quickshell.Widgets
+import Quickshell.Wayland
 import "../../components"
 
 // Now-playing view, opened from the media pill's cover or wave: cover, title
 // and artist, the live sound wave, a seekable progress bar with elapsed and
-// remaining time, and transport controls. Keys: Space play/pause, ←/→ seek
-// 10 s, Esc close.
+// remaining time, transport controls, shuffle and a shortcut to the player's
+// window. Keys: Space play/pause, S shuffle, ←/→ seek 10 s, Esc close.
 Item {
   id: player
   required property var host
@@ -20,6 +21,48 @@ Item {
   readonly property bool canSeek: !!(mpris && mpris.canSeek && length > 0)
   property real position: 0
   property bool dragging: false
+
+  readonly property bool canShuffle: !!(mpris && mpris.canControl && mpris.shuffleSupported)
+  // Electron apps and sites installed as apps can all go by the engine's name
+  // on MPRIS, which says nothing about which of them is playing.
+  function engineName(name) { return /^(chromium|chrome|electron)$/i.test(String(name || "")) }
+  // The player's desktop entry. Chromium-based players (Electron apps)
+  // report an empty desktopEntry, so fall back to a heuristic lookup on the
+  // identity. Reading the applications list makes it re-run once it loads.
+  readonly property var appEntry: {
+    DesktopEntries.applications.values
+    if (!mpris) return null
+    var de = String(mpris.desktopEntry || ""), id = String(mpris.identity || "")
+    return (de !== "" ? DesktopEntries.byId(de) || DesktopEntries.heuristicLookup(de) : null)
+      || (id !== "" && !engineName(id) ? DesktopEntries.heuristicLookup(id) : null)
+  }
+  // The player's window, from the compositor's live toplevel list, which
+  // follows windows opening later. Exact matches only, so a browser is never
+  // mistaken for another app: the app id against the names the player and its
+  // desktop entry go by, most specific first. The ids also match an app id's
+  // last segment (org.mozilla.firefox -> firefox); the identity is a display
+  // name, so a generic one such as "Music" has to be the whole app id.
+  readonly property var appWindow: {
+    var tl = ToplevelManager.toplevels.values
+    if (!mpris) return null
+    var dbus = String(mpris.dbusName || "").replace(/^org\.mpris\.MediaPlayer2\./, "").replace(/\.instance.*$/, "")
+    var identity = 3
+    var names = [mpris.desktopEntry, appEntry ? appEntry.id : "", appEntry ? appEntry.startupClass : "",
+      engineName(mpris.identity) ? "" : mpris.identity, engineName(dbus) ? "" : dbus]
+    for (var n = 0; n < names.length; n++) {
+      var name = String(names[n] || "").toLowerCase()
+      if (name === "") continue
+      for (var i = 0; i < tl.length; i++) {
+        var cls = String(tl[i].appId || "").toLowerCase()
+        if (cls !== "" && (cls === name || (n !== identity && cls.substring(cls.lastIndexOf(".") + 1) === name))) return tl[i]
+      }
+    }
+    return null
+  }
+  // Hyprland reports it a moment after it's first asked for, so this asks as
+  // soon as the window is known; "0" until then.
+  readonly property string appWindowAddress: appWindow ? String(appWindow.HyprlandToplevel.address) : ""
+  readonly property bool canOpenApp: !!(appWindow || (mpris && mpris.canRaise))
 
   implicitHeight: layout.implicitHeight
 
@@ -43,6 +86,34 @@ Item {
   }
 
   function action(name) { if (host.nowPlaying.service) host.nowPlaying.service.runAction(name, false, "") }
+  function toggleShuffle() { if (canShuffle) mpris.shuffle = !mpris.shuffle }
+  // Close first so the app, not the island, gets the keyboard; focus follows
+  // after the island's layer has let go of it. Window, else the player's own
+  // Raise.
+  function openApp() {
+    focusTimer.win = appWindow
+    focusTimer.address = appWindowAddress
+    host.view = "rest"
+    focusTimer.restart()
+  }
+  Timer {
+    id: focusTimer
+    property var win: null
+    property string address: ""
+    interval: 150
+    onTriggered: {
+      if (!win) {
+        if (player.mpris && player.mpris.canRaise) player.mpris.raise()
+      } else if (address !== "" && address !== "0") {
+        // Not activate(): on Hyprland 0.56 it only focuses a window on the
+        // current workspace. This Lua-config dispatch (the form Omarchy's own
+        // scripts use) brings its workspace up too.
+        Hyprland.dispatch('hl.dsp.focus({ window = "address:0x' + address + '" })')
+      } else {
+        win.activate()
+      }
+    }
+  }
   function seekTo(seconds) {
     if (!canSeek) return
     var target = Math.max(0, Math.min(length, seconds))
@@ -57,6 +128,7 @@ Item {
 
   Keys.onPressed: function(event) {
     if (event.key === Qt.Key_Space) { action("playPause"); event.accepted = true }
+    else if (event.key === Qt.Key_S && !event.isAutoRepeat && event.modifiers === Qt.NoModifier) { toggleShuffle(); event.accepted = true }
     else if (event.key === Qt.Key_Left) { seekTo(position - 10); event.accepted = true }
     else if (event.key === Qt.Key_Right) { seekTo(position + 10); event.accepted = true }
     else if (event.key === Qt.Key_Escape) { host.view = "rest"; event.accepted = true }
@@ -80,57 +152,7 @@ Item {
         Layout.preferredHeight: 72
         radius: 16
         color: "transparent"
-        id: coverBox
-        // Two covers taking turns: a new track's art loads into the hidden
-        // one and fades in over the old, so changing tracks never flashes
-        // the fallback in between.
-        readonly property string art: player.host.nowPlaying.art
-        property Image front: coverA
-        readonly property Image back: front === coverA ? coverB : coverA
-        readonly property bool hasArt: art !== "" && (front.status === Image.Ready || back.status === Image.Ready)
-        onArtChanged: {
-          if (art === front.source.toString()) { back.source = ""; return }
-          back.source = art
-        }
-        Component.onCompleted: front.source = art
-        function arrived(cover) {
-          if (cover !== back || cover.status !== Image.Ready) return
-          cover.opacity = 0
-          front = cover
-          coverIn.target = cover
-          coverIn.restart()
-        }
-        ArtFallback {
-          anchors.fill: parent
-          host: player.host
-          glyphSize: 30
-          visible: !coverBox.hasArt
-        }
-        component Cover: Image {
-          id: c
-          anchors.fill: parent
-          sourceSize.width: 144
-          sourceSize.height: 144
-          fillMode: Image.PreserveAspectCrop
-          asynchronous: true
-          cache: false
-          visible: status === Image.Ready && coverBox.art !== ""
-          z: c === coverBox.front ? 1 : 0
-          onStatusChanged: coverBox.arrived(c)
-        }
-        Cover { id: coverA }
-        Cover { id: coverB }
-        MotionAnimation {
-          id: coverIn
-          theme: player.host.theme
-          property: "opacity"
-          to: 1
-          pace: "fade"
-          curve: "fade"
-          // Once it's in, the old cover underneath is let go (unless it's
-          // already loading the next track's).
-          onFinished: if (coverBox.back.source.toString() !== coverBox.art) coverBox.back.source = ""
-        }
+        CoverArt { anchors.fill: parent; host: player.host; glyphSize: 30 }
       }
       ColumnLayout {
         Layout.fillWidth: true
@@ -140,10 +162,10 @@ Item {
           text: player.mpris ? String(player.mpris.trackTitle || "未知曲目") : "未在播放"
           textFormat: Text.PlainText
           elide: Text.ElideRight
-          color: "#ffffff"
+          color: player.host.theme.text
           font.family: player.host.theme.textFontFamily
-          font.letterSpacing: player.host.theme.tracking(player.host.theme.textFontFamily, player.host.theme.px(17))
-          font.pixelSize: player.host.theme.px(17)
+          font.letterSpacing: player.host.theme.tracking(player.host.theme.textFontFamily, player.host.theme.size.title2)
+          font.pixelSize: player.host.theme.size.title2
           font.weight: Font.DemiBold
         }
         Text {
@@ -152,10 +174,10 @@ Item {
           text: player.mpris ? String(player.mpris.trackArtist || player.mpris.identity || "") : ""
           textFormat: Text.PlainText
           elide: Text.ElideRight
-          color: Qt.rgba(1, 1, 1, 0.55)
+          color: player.host.theme.secondary
           font.family: player.host.theme.textFontFamily
-          font.letterSpacing: player.host.theme.tracking(player.host.theme.textFontFamily, player.host.theme.px(15))
-          font.pixelSize: player.host.theme.px(15)
+          font.letterSpacing: player.host.theme.tracking(player.host.theme.textFontFamily, player.host.theme.size.title3)
+          font.pixelSize: player.host.theme.size.title3
         }
       }
       SoundWave {
@@ -178,10 +200,10 @@ Item {
 
       Text {
         text: player.clock(player.position)
-        color: Qt.rgba(1, 1, 1, 0.55)
+        color: player.host.theme.secondary
         font.family: player.host.theme.textFontFamily
-        font.letterSpacing: player.host.theme.tracking(player.host.theme.textFontFamily, player.host.theme.px(12))
-        font.pixelSize: player.host.theme.px(12)
+        font.letterSpacing: player.host.theme.tracking(player.host.theme.textFontFamily, player.host.theme.size.callout)
+        font.pixelSize: player.host.theme.size.callout
         font.weight: Font.Medium
         font.features: { "tnum": 1 }
       }
@@ -194,12 +216,12 @@ Item {
           width: parent.width
           height: 6
           radius: 3
-          color: Qt.rgba(1, 1, 1, 0.16)
+          color: player.host.theme.fill("strong")
           Rectangle {
             height: parent.height
             radius: parent.radius
             width: player.length > 0 ? parent.width * Math.max(0, Math.min(1, player.position / player.length)) : 0
-            color: Qt.rgba(1, 1, 1, 0.6)
+            color: player.host.theme.withAlpha(player.host.theme.text, 0.6)
           }
         }
         MouseArea {
@@ -214,10 +236,10 @@ Item {
       }
       Text {
         text: "−" + player.clock(player.length - player.position)
-        color: Qt.rgba(1, 1, 1, 0.55)
+        color: player.host.theme.secondary
         font.family: player.host.theme.textFontFamily
-        font.letterSpacing: player.host.theme.tracking(player.host.theme.textFontFamily, player.host.theme.px(12))
-        font.pixelSize: player.host.theme.px(12)
+        font.letterSpacing: player.host.theme.tracking(player.host.theme.textFontFamily, player.host.theme.size.callout)
+        font.pixelSize: player.host.theme.size.callout
         font.weight: Font.Medium
         font.features: { "tnum": 1 }
       }
@@ -235,12 +257,12 @@ Item {
         property string name: ""
         property bool available: true
         signal activated()
-        color: "#ffffff"
+        color: player.host.theme.text
         opacity: available ? (controlMouse.pressed ? 0.6 : 1) : 0.35
         Behavior on opacity { MotionAnimation { theme: player.host.theme; pace: "quick"; curve: "fade" } }
         font.family: player.host.theme.fontFamily
         scale: controlMouse.pressed ? 0.94 : 1
-        Behavior on scale { MotionAnimation { theme: player.host.theme; pace: controlMouse.pressed ? "press" : "standard" } }
+        Behavior on scale { id: scaleMotion; MotionAnimation { theme: player.host.theme; pace: towards(scaleMotion.targetValue, controlMouse.pressed ? "press" : "standard") } }
         MouseArea {
           id: controlMouse
           anchors.fill: parent
@@ -252,7 +274,34 @@ Item {
         Tooltip { theme: player.host.theme; text: control.name; above: true }
       }
 
+      // Shuffle and open-app hang off the sides of the transport row, so
+      // Previous / Play / Next stay centred whatever their glyph widths.
+      Control {
+        anchors.verticalCenter: parent.verticalCenter
+        anchors.right: transport.left
+        anchors.rightMargin: 46
+        text: "󰒟"
+        name: !player.canShuffle && player.mpris ? "Shuffle isn't supported by " + String(player.mpris.identity || "this player")
+          : player.mpris && player.mpris.shuffle ? "Shuffle: on" : "Shuffle: off"
+        color: player.mpris && player.mpris.shuffle ? player.host.nowPlaying.tint : player.host.theme.secondary
+        font.pixelSize: player.host.theme.px(26)
+        available: player.canShuffle
+        onActivated: player.toggleShuffle()
+      }
+      Control {
+        anchors.verticalCenter: parent.verticalCenter
+        anchors.left: transport.right
+        anchors.leftMargin: 46
+        text: "󰏌"
+        name: "Open " + (player.mpris ? String(player.mpris.identity || player.mpris.desktopEntry || "app") : "app")
+        color: player.host.theme.secondary
+        font.pixelSize: player.host.theme.px(26)
+        available: player.canOpenApp
+        onActivated: player.openApp()
+      }
+
       Row {
+        id: transport
         anchors.centerIn: parent
         spacing: 46
         Control {

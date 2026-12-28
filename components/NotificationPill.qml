@@ -1,10 +1,12 @@
 import QtQuick
+import QtQuick.Window
 import Quickshell.Widgets
 
 // Dynamic Island–style notification pill: the notification's image or app
 // icon in a rounded tile, with the title and one line of body beside it.
 // Styled like an iOS banner: the title with the time beside it, and the body
-// below.
+// below. A notification with buttons (Open, Edit…) grows a row of them under
+// that, and one in an app's stack says how many there are.
 IslandPill {
   id: pill
   // The island rectangle; the app tile sizes itself from its height.
@@ -14,9 +16,17 @@ IslandPill {
   onRowChanged: imageFailed = false
   readonly property string iconSource: host.notifications.iconSource(host.notifications.last, imageFailed)
   readonly property var brand: host.notifications.brand(row)
+  readonly property var actions: host.settings.notificationButtons ? row.actions || [] : []
+  // Room under the text for the buttons.
+  readonly property real actionsExtra: actions.length > 0 ? 42 : 0
   shown: host.notificationPill
   pillWidth: 440
-  pillHeight: 84
+  // With full text the pill grows with the wrapped text, up to 60% of the
+  // screen; past that the body is still cut with "…". The island's own
+  // failure banners always show in full, since they say what to do.
+  readonly property bool fullText: host.settings.notificationFullText || !!row.islandFailure
+  readonly property real maxHeight: (Window.height > 0 ? Window.height : 1000) * 0.6
+  pillHeight: fullText ? Math.min(maxHeight, Math.max(84, textColumn.height + 44) + actionsExtra) : 84 + actionsExtra
   // The island's own banners act on a click (see Island.qml's showBanner);
   // any other notification takes you to where it came from (and is dismissed).
   function clicked(mouse) {
@@ -34,6 +44,7 @@ IslandPill {
     anchors.left: parent.left
     anchors.leftMargin: 15
     anchors.verticalCenter: parent.verticalCenter
+    anchors.verticalCenterOffset: -pill.actionsExtra / 2
     // Grows with the pill so it never pokes past the rounded ends.
     width: height
     height: Math.max(0, Math.min(54, shape.height - 30))
@@ -68,7 +79,31 @@ IslandPill {
     }
   }
 
+  // How many of the app's notifications are waiting, on the tile's corner.
+  Rectangle {
+    opacity: reveal.leadingIn
+    visible: pill.row.stack > 1 && host.settings.stackNotifications
+    x: appTile.x + appTile.width - width * 0.6
+    y: appTile.y - height * 0.4
+    width: Math.max(height, stackCount.implicitWidth + 10)
+    height: 20
+    radius: height / 2
+    color: host.theme.accent
+    border.width: 2
+    border.color: host.theme.isLiquidGlass ? host.theme.hairline : host.theme.background
+    Text {
+      id: stackCount
+      anchors.centerIn: parent
+      text: String(pill.row.stack || 0)
+      color: host.theme.accentText
+      font.family: host.theme.textFontFamily
+      font.pixelSize: host.theme.size.subheadline
+      font.weight: Font.Bold
+    }
+  }
+
   Column {
+    id: textColumn
     opacity: reveal.middleIn
     PillPart { progress: reveal.middleIn; scaleFrom: 0.94 }
     anchors.left: appTile.right
@@ -76,6 +111,7 @@ IslandPill {
     anchors.right: parent.right
     anchors.rightMargin: 30
     anchors.verticalCenter: parent.verticalCenter
+    anchors.verticalCenterOffset: -pill.actionsExtra / 2
     spacing: 2
     Item {
       width: parent.width
@@ -87,14 +123,17 @@ IslandPill {
         anchors.rightMargin: 8
         text: host.notifications.title(pill.row)
         textFormat: Text.PlainText
+        wrapMode: pill.fullText ? Text.Wrap : Text.NoWrap
+        // Elide only bites when the line limit is hit, or with wrapping off.
+        maximumLineCount: 4
         elide: Text.ElideRight
         // iOS's type: a semibold title and a regular body of nearly the same
         // size, in SF's stand-in (Adwaita Sans).
-        color: "#ffffff"
+        color: host.theme.text
         font.family: host.theme.textFontFamily
-        font.pixelSize: host.theme.px(15)
+        font.pixelSize: host.theme.size.title3
         font.weight: Font.DemiBold
-        font.letterSpacing: -0.2
+        font.letterSpacing: host.theme.tracking(host.theme.textFontFamily, host.theme.size.title3)
       }
       Text {
         id: age
@@ -102,10 +141,10 @@ IslandPill {
         anchors.baseline: title.baseline
         text: host.notifications.age(pill.row.timestamp)
         textFormat: Text.PlainText
-        color: Qt.rgba(1, 1, 1, 0.45)
+        color: host.theme.withAlpha(host.theme.text, 0.45)
         font.family: host.theme.textFontFamily
-        font.letterSpacing: host.theme.tracking(host.theme.textFontFamily, host.theme.px(13))
-        font.pixelSize: host.theme.px(13)
+        font.letterSpacing: host.theme.tracking(host.theme.textFontFamily, host.theme.size.body)
+        font.pixelSize: host.theme.size.body
       }
     }
     Text {
@@ -113,11 +152,65 @@ IslandPill {
       text: String(pill.row.body || pill.row.app || "")
       visible: text !== ""
       textFormat: Text.PlainText
+      wrapMode: pill.fullText ? Text.Wrap : Text.NoWrap
+      // Room left in the capped pill once the title and padding are taken.
+      height: pill.fullText ? Math.max(0, Math.min(implicitHeight, pill.maxHeight - pill.actionsExtra - 44 - title.height - textColumn.spacing)) : implicitHeight
       elide: Text.ElideRight
-      color: Qt.rgba(1, 1, 1, 0.72)
+      color: host.theme.withAlpha(host.theme.text, 0.72)
       font.family: host.theme.textFontFamily
-      font.pixelSize: host.theme.px(13)
-      font.letterSpacing: -0.1
+      font.pixelSize: host.theme.size.body
+      font.letterSpacing: host.theme.tracking(host.theme.textFontFamily, host.theme.size.body)
+    }
+  }
+
+  // The buttons the sender (or Omarchy, for a code) offers, pressed through
+  // the companion; pressing one ends the notification.
+  Row {
+    opacity: reveal.middleIn
+    PillPart { progress: reveal.middleIn; scaleFrom: 0.94 }
+    anchors.left: parent.left
+    anchors.leftMargin: 15
+    anchors.right: parent.right
+    anchors.rightMargin: 15
+    anchors.bottom: parent.bottom
+    anchors.bottomMargin: 15
+    visible: pill.actions.length > 0
+    spacing: 8
+    Repeater {
+      model: pill.actions.slice(0, 3)
+      delegate: Rectangle {
+        required property var modelData
+        required property int index
+        width: (parent.width - (pill.actions.slice(0, 3).length - 1) * parent.spacing) / pill.actions.slice(0, 3).length
+        height: 28
+        radius: height / 2
+        color: host.theme.withAlpha(host.theme.text, actionMouse.pressed ? 0.28 : actionMouse.containsMouse ? 0.22 : 0.14)
+        Behavior on color { MotionColorAnimation { theme: pill.host.theme } }
+        Text {
+          anchors.fill: parent
+          anchors.leftMargin: 10
+          anchors.rightMargin: 10
+          horizontalAlignment: Text.AlignHCenter
+          verticalAlignment: Text.AlignVCenter
+          text: String(modelData.label || "")
+          textFormat: Text.PlainText
+          elide: Text.ElideRight
+          color: host.theme.text
+          font.family: host.theme.textFontFamily
+          font.pixelSize: host.theme.size.body
+          font.weight: Font.DemiBold
+        }
+        MouseArea {
+          id: actionMouse
+          anchors.fill: parent
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onClicked: {
+            host.notifications.runAction(pill.row, index)
+            host.dismissFeedback()
+          }
+        }
+      }
     }
   }
 }

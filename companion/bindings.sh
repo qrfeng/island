@@ -12,6 +12,8 @@
 #                                  is kept with the keys.
 #   bindings.sh addons <ids>       the enabled addons, comma-separated: the
 #                                  others' bindings are kept but switched off
+#   bindings.sh volume on|off      send the volume keys through the island (for
+#                                  volume above 100%), or leave them to Omarchy
 #   bindings.sh reset              forget every change and match the keys again
 #   bindings.sh remove [--dry-run] delete the file and its loader line
 set -euo pipefail
@@ -22,17 +24,19 @@ loader='require("default.hypr.require_optional").module("hypr.island-bindings")'
 prefix="omarchy-shell guilhermerisu.island"
 
 # id|label|island command|Omarchy default keys|stock commands that do the same|addon
+# Omarchy 4.5 binds most of these as Lua globals (hl.dsp.global("omarchy:…")),
+# older releases as omarchy-menu commands: both forms are listed.
 # An action that opens an addon's view is only bound while the addon is
 # enabled (see `addons`).
 catalog=(
-  'menu|Omarchy Menu|show menu|SUPER + SPACE|omarchy-menu toggle;omarchy-menu toggle root;omarchy-menu'
-  'apps|App Launcher|apps|SUPER + ALT + SPACE|omarchy-menu toggle apps'
+  'menu|Omarchy Menu|show menu|SUPER + SPACE|omarchy-menu toggle;omarchy-menu toggle root;omarchy-menu;hl.dsp.global("omarchy:menu.root")'
+  'apps|App Launcher|apps|SUPER + ALT + SPACE|omarchy-menu toggle apps;omarchy-shell omarchy.dock apps'
   'keybinds|Keybindings|show keybinds|SUPER + K|omarchy-menu-keybindings;omarchy-menu toggle learn.keybindings'
-  'emoji|Emoji|show emoji|SUPER + CTRL + E|omarchy-shell shell toggle omarchy.emojis;omarchy-menu toggle trigger.emoji'
-  'clipboard|Clipboard|show clipboard|SUPER + CTRL + V|omarchy-shell shell toggle omarchy.clipboard'
-  'themes|Themes|themes|SUPER + SHIFT + CTRL + SPACE|omarchy-menu toggle theme;omarchy-menu toggle style.theme'
-  'wallpapers|Wallpapers|wallpapers|SUPER + CTRL + SPACE|omarchy-menu toggle background;omarchy-menu toggle style.background'
-  'power|Power Menu|power|SUPER + ESCAPE|omarchy-menu toggle system'
+  'emoji|Emoji|show emoji|SUPER + CTRL + E|omarchy-shell shell toggle omarchy.emojis;omarchy-menu toggle trigger.emoji;hl.dsp.global("omarchy:panel.omarchy.emojis")'
+  'clipboard|Clipboard|show clipboard|SUPER + CTRL + V|omarchy-shell shell toggle omarchy.clipboard;hl.dsp.global("omarchy:panel.omarchy.clipboard")'
+  'themes|Themes|themes|SUPER + SHIFT + CTRL + SPACE|omarchy-menu toggle theme;omarchy-menu toggle style.theme;hl.dsp.global("omarchy:menu.theme")'
+  'wallpapers|Wallpapers|wallpapers|SUPER + CTRL + SPACE|omarchy-menu toggle background;omarchy-menu toggle style.background;hl.dsp.global("omarchy:menu.background")'
+  'power|Power Menu|power|SUPER + ESCAPE|omarchy-menu toggle system;hl.dsp.global("omarchy:menu.system")'
   'controls|Control Center|toggle||'
   'player|Now Playing|show player||'
   'settings|Island Settings|show settings||'
@@ -43,6 +47,7 @@ catalog=(
   'timer|Timer|show timer|||timer'
   'stats|System Stats|addonSettings stats|||stats'
   'agents|Agents|addonSettings agents|||agents'
+  'answer|Ask Answer|answer|SUPER + SHIFT + A||ask'
   'displays|Displays|addonSettings displays|||displays'
   'usage|Agent 用量|show agents|SUPER + CTRL + U||usage'
   'sessions|Agent 会话|show sessions|||usage'
@@ -91,9 +96,25 @@ current() {
   sed -nE 's/^(-- off: )?island\("([^"]*)", "[^"]*", "([^"]*)"\)$/\3\t\2/p' "$file"
 }
 
+# The island syncs the addons and the volume keys on every start, often at
+# the same moment: one at a time, or the second write loses the first's change.
+lock="${XDG_RUNTIME_DIR:-/tmp}/island-bindings.lock"
+exec 9>"$lock"
+flock 9
+
 # The enabled addons, as the file last recorded them.
 enabled_addons=""
 [[ -f $file ]] && enabled_addons=$(sed -n 's/^-- addons: //p' "$file" | head -n 1)
+# Whether the volume keys go through the island; off leaves Omarchy's own.
+volume_keys=off
+[[ -f $file ]] && grep -qxF -- "-- volume: on" "$file" && volume_keys=on
+
+# Set once setup has matched the file against Omarchy's current shortcuts. An
+# older file keeps lacking it (the island rewrites the file on every start, so
+# only setup may add it), which is how check.sh knows to ask for setup.
+format_line="-- format: 2"
+matched=false
+if [[ -f $file ]] && grep -qxF -- "$format_line" "$file"; then matched=true; fi
 addon_enabled() {
   [[ -z $1 || ",$enabled_addons," == *",$1,"* ]]
 }
@@ -127,6 +148,14 @@ write_file() {
     echo "  hl.unbind(keys)"
     echo "  o.bind(keys, description, \"$prefix \" .. command)"
     echo "end"
+    if [[ $volume_keys == on ]]; then
+      echo "local function volume(keys, description, action)"
+      echo "  hl.unbind(keys)"
+      echo "  o.bind(keys, description,"
+      echo "    \"$prefix volume \" .. action .. \" || omarchy-audio-output-volume \" .. action,"
+      echo "    { locked = true, repeating = action ~= \"mute-toggle\" })"
+      echo "end"
+    fi
     if [[ -n ${plugin_keys[*]+x} ]]; then
       echo "local function plugin(keys, description, id)"
       echo "  hl.unbind(keys)"
@@ -134,7 +163,9 @@ write_file() {
       echo "end"
     fi
     echo
+    if $matched; then echo "$format_line"; fi
     echo "-- addons: $enabled_addons"
+    echo "-- volume: $volume_keys"
     for spec in "${catalog[@]}"; do
       id=$(field "$spec" 0)
       [[ -n ${keys_for[$id]:-} ]] || continue
@@ -144,6 +175,16 @@ write_file() {
     for id in "${!plugin_keys[@]}"; do
       printf 'plugin("%s", "%s", "%s")\n' "${plugin_keys[$id]}" "${plugin_names[$id]}" "$id"
     done
+    if [[ $volume_keys == on ]]; then
+      echo
+      echo "-- Volume above 100% is on in Settings: the volume and mute keys go through"
+      echo "-- the island, so they reach 150%; a missing island falls back to Omarchy's script."
+      echo 'volume("XF86AudioRaiseVolume", "Volume up", "raise")'
+      echo 'volume("XF86AudioLowerVolume", "Volume down", "lower")'
+      echo 'volume("XF86AudioMute", "Mute", "mute-toggle")'
+      echo 'volume("ALT + XF86AudioRaiseVolume", "Volume up precise", "+1")'
+      echo 'volume("ALT + XF86AudioLowerVolume", "Volume down precise", "-1")'
+    fi
     echo
     echo "-- While Settings records a shortcut, the island switches to this submap so"
     echo "-- the keys reach it instead of running their bindings. Its one bind leaves it."
@@ -169,17 +210,44 @@ add_loader() {
 
 reload() { hyprctl reload >/dev/null 2>&1 || true; }
 
+# Keys of a stock command that's bound right now, from `records` in $1.
+stock_keys() {
+  awk -F '\t' -v own="$3" -v stock="$2" '
+    BEGIN { n = split(stock, list, ";"); for (i = 1; i <= n; i++) match_[list[i]] = 1; if (own != "") match_[own] = 1 }
+    $1 !~ /XF86/ && ($3 in match_) { print $1; exit }' <<<"$1"
+}
+
+# An existing file from before `format_line`: its choices stay, and actions it
+# has no keys for take over the stock shortcut still bound to them (a file
+# written under Omarchy 4.5 by an older matcher missed most of them).
+match_old_file() {
+  load_current
+  local live spec id stock
+  live=$(records)
+  for spec in "${catalog[@]}"; do
+    id=$(field "$spec" 0)
+    stock=$(field "$spec" 4)
+    if [[ -z ${keys_for[$id]:-} && -n $stock ]]; then keys_for[$id]=$(stock_keys "$live" "$stock" ""); fi
+  done
+  matched=true
+  write_file
+  reload
+}
+
 cmd_init() {
-  [[ -f $file ]] && { add_loader; return 0; }
+  if [[ -f $file ]]; then
+    if ! $matched; then match_old_file; fi
+    add_loader
+    return 0
+  fi
+  matched=true
   local live spec id command keys stock default
   live=$(records)
   for spec in "${catalog[@]}"; do
     id=$(field "$spec" 0)
     command="$prefix $(field "$spec" 2)"
     stock=$(field "$spec" 4)
-    keys=$(awk -F '\t' -v own="$command" -v stock="$stock" '
-      BEGIN { n = split(stock, list, ";"); for (i = 1; i <= n; i++) match_[list[i]] = 1; match_[own] = 1 }
-      $1 !~ /XF86/ && ($3 in match_) { print $1; exit }' <<<"$live")
+    keys=$(stock_keys "$live" "$stock" "$command")
     if [[ -z $keys ]]; then
       default=$(field "$spec" 3)
       if [[ -n $default ]] && ! grep -qxF "$default" < <(cut -f1 <<<"$live"); then keys=$default; fi
@@ -257,8 +325,21 @@ cmd_addons() {
   [[ $(grep -v '^-- addons: ' "$file") == "$before" ]] || reload
 }
 
+# Like `addons`: reloads Hyprland only when the volume keys changed hands.
+cmd_volume() {
+  local before
+  [[ $1 == on || $1 == off ]] || { echo "Usage: bindings.sh volume on|off" >&2; exit 1; }
+  [[ -f $file ]] || return 0
+  before=$(cat "$file")
+  volume_keys=$1
+  load_current
+  write_file
+  [[ $(cat "$file") == "$before" ]] || reload
+}
+
 cmd_reset() {
   rm -f "$file"
+  matched=false
   reload
   cmd_init
 }
@@ -288,7 +369,8 @@ case "${1:-}" in
   bound) records ;;
   set) (( $# >= 2 )) || { echo "Usage: bindings.sh set <id> <keys> [name]" >&2; exit 1; }; cmd_set "$2" "${3:-}" "${4:-}" ;;
   addons) cmd_addons "${2:-}" ;;
+  volume) cmd_volume "${2:-}" ;;
   reset) cmd_reset ;;
   remove) cmd_remove "${2:-}" ;;
-  *) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

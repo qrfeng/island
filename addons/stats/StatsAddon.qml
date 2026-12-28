@@ -4,9 +4,10 @@ import Quickshell.Io
 import ".."
 
 // System Stats: Activity Monitor's figures as a pane in Settings (see
-// StatsPage). The sampler (sampler.py) runs while Settings is open on any
-// screen, so the pane has figures the moment it's picked, printing a
-// reading every five seconds; the latest is kept here.
+// StatsPage), which is also its control center zone (see Addon.qml, without
+// the process table). The sampler (sampler.py) runs while Settings is open on
+// any screen, or a zone is on screen, printing a reading every five seconds;
+// the latest is kept here, on show until the next one arrives.
 Addon {
   id: stats
   settingsPages: [{
@@ -16,11 +17,9 @@ Addon {
     search: "system stats activity monitor cpu processor load memory ram pressure swap gpu graphics vram disk storage processes quit force kill 系统资源 活动监视器 性能 监控 内存 磁盘 存储 温度 进程 退出 强制退出 负载 交换区"
   }]
 
-  readonly property bool sampling: host.view === "settings"
-  onSamplingChanged: if (sampling) clear()
+  readonly property bool inSettings: host.view === "settings"
 
   property var latest: null
-  function clear() { latest = null }
   function take(line) {
     try { latest = JSON.parse(line) } catch (e) {}
   }
@@ -29,13 +28,25 @@ Addon {
   // again rather than leaving the pane frozen.
   property bool resting: false
   Timer { id: rest; interval: 2000; onTriggered: stats.resting = false }
+<<<<<<< HEAD
   Process {
     id: sampler
     running: stats.sampling && !stats.resting
     onExited: if (stats.sampling && !stats.resting) { stats.resting = true; rest.restart() }
     command: ["python3", host.addons.path(Qt.resolvedUrl("sampler.py"))]
+=======
+  component Sampler: Process {
+    property bool wanted: false
+    property var flags: []
+    running: wanted && !stats.resting
+    onExited: if (wanted && !stats.resting) { stats.resting = true; rest.restart() }
+    command: ["python3", decodeURIComponent(String(Qt.resolvedUrl("sampler.py")).replace("file://", ""))].concat(flags)
+>>>>>>> origin/main
     stdout: SplitParser { onRead: function(line) { stats.take(line) } }
   }
+  Sampler { wanted: stats.inSettings }
+  // A zone alone has no process table, the bulk of a reading to send and parse.
+  Sampler { wanted: !stats.inSettings && stats.zoneViews > 0; flags: ["--no-processes"] }
 
   // Quit (SIGTERM) or Force Quit (SIGKILL) a row's processes of the user's,
   // as the latest reading has them: a lone process only if it's still the

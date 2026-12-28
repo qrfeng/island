@@ -16,20 +16,31 @@ Item {
 
   readonly property bool isWarningOrFeedback: (host.view === "feedback" && !host.notificationPill && !host.volumePill) || host.setup.needsSetup
   readonly property bool isStacked: host.clockStacked && !isWarningOrFeedback
+  // The active layout's code ("US"), beside the bare resting clock, when the
+  // Keyboard Layout addon asks for it and there are layouts to switch between.
+  readonly property bool languageWanted: host.addons.isEnabled("keyboard") && !!host.addons.option("keyboard", "clockCode")
+  readonly property string languageCode: {
+    var codes = host.keyboard.codes || []
+    var index = host.keyboard.index
+    return codes.length > 1 && index >= 0 && index < codes.length ? String(codes[index]).toUpperCase() : ""
+  }
+  readonly property bool showLanguage: languageWanted && host.view === "rest" && !pill && !isWarningOrFeedback && languageCode !== ""
+  // The clock stays centred, so the island grows by the code on both sides.
+  readonly property real languageExtra: showLanguage ? 2 * (languageText.anchors.leftMargin + languageText.implicitWidth) : 0
 
   readonly property font font: singleText.font
-  readonly property real advanceWidth: isStacked
+  readonly property real advanceWidth: (isStacked
     ? Math.max(stackedTimeMetrics.advanceWidth, stackedSubMetrics.advanceWidth)
-    : singleMetrics.advanceWidth
+    : singleMetrics.advanceWidth) + languageExtra
 
-  width: Math.max(singleText.implicitWidth, stackedCol.implicitWidth)
+  width: Math.max(singleText.implicitWidth, stackedCol.implicitWidth) + languageExtra
   height: isStacked ? stackedCol.implicitHeight : singleText.implicitHeight
 
   // Single-line text (for feedback, warning, or single-line clock styles)
   Text {
     id: singleText
     anchors.centerIn: parent
-    visible: !labelRoot.isStacked
+    visible: labelRoot.isWarningOrFeedback
     width: Math.min(labelRoot.parent ? labelRoot.parent.width - 24 : 300, implicitWidth)
     horizontalAlignment: Text.AlignHCenter
     elide: Text.ElideRight
@@ -37,12 +48,22 @@ Item {
     text: host.view === "feedback" && !host.notificationPill && !host.volumePill ? host.feedback
       : host.setup.needsSetup ? "󰀦  " + host.setup.warning
       : host.clockText
-    color: host.view === "rest" && host.setup.needsSetup ? host.theme.urgent : "#e2e6de"
+    color: host.view === "rest" && host.setup.needsSetup ? host.theme.urgent : labelRoot.host.theme.text
     font.family: host.theme.textFontFamily
-    font.pixelSize: host.theme.px(15)
+    font.pixelSize: host.theme.size.title3
     font.weight: Font.DemiBold
     font.features: { "tnum": 1, "case": 1 }
-    font.letterSpacing: -0.4
+    font.letterSpacing: host.theme.tracking(host.theme.textFontFamily, host.theme.size.title3)
+  }
+  // The clock itself, its digits rolling as the minute turns.
+  RollingText {
+    id: clockText
+    anchors.centerIn: parent
+    visible: !labelRoot.isWarningOrFeedback && !labelRoot.isStacked
+    theme: labelRoot.host.theme
+    text: labelRoot.host.clockText
+    color: labelRoot.host.theme.text
+    font: singleText.font
   }
   TextMetrics { id: singleMetrics; font: singleText.font; text: singleText.text }
 
@@ -53,30 +74,47 @@ Item {
     visible: labelRoot.isStacked
     spacing: 0
 
-    Text {
+    RollingText {
+      theme: labelRoot.host.theme
       id: stackedTimeText
       anchors.horizontalCenter: parent.horizontalCenter
       text: labelRoot.host.clockTimeText
-      color: "#e2e6de"
+      color: labelRoot.host.theme.text
       font.family: labelRoot.host.theme.textFontFamily
-      font.pixelSize: labelRoot.host.theme.px(13)
+      font.pixelSize: labelRoot.host.theme.size.body
       font.weight: Font.DemiBold
       font.features: { "tnum": 1, "case": 1 }
-      font.letterSpacing: -0.3
+      font.letterSpacing: labelRoot.host.theme.tracking(labelRoot.host.theme.textFontFamily, labelRoot.host.theme.size.body)
     }
     Text {
       id: stackedSubText
       anchors.horizontalCenter: parent.horizontalCenter
       text: labelRoot.host.clockSubText
-      color: Qt.rgba(0.88, 0.90, 0.87, 0.7)
+      color: labelRoot.host.theme.withAlpha(labelRoot.host.theme.text, 0.7)
       font.family: labelRoot.host.theme.textFontFamily
-      font.pixelSize: labelRoot.host.theme.px(10)
+      font.pixelSize: labelRoot.host.theme.size.footnote
       font.weight: Font.Medium
-      font.letterSpacing: -0.1
+      font.features: { "tnum": 1 }
+      font.letterSpacing: labelRoot.host.theme.tracking(labelRoot.host.theme.textFontFamily, labelRoot.host.theme.size.footnote)
     }
   }
   TextMetrics { id: stackedTimeMetrics; font: stackedTimeText.font; text: stackedTimeText.text }
   TextMetrics { id: stackedSubMetrics; font: stackedSubText.font; text: stackedSubText.text }
 
-  Behavior on opacity { MotionAnimation { theme: labelRoot.host.theme; pace: labelRoot.shown && labelRoot.fits ? "fade" : "exit"; curve: "fade" } }
+  Text {
+    id: languageText
+    anchors.left: labelRoot.isStacked ? stackedCol.right : clockText.right
+    anchors.leftMargin: 6
+    anchors.verticalCenter: parent.verticalCenter
+    visible: labelRoot.showLanguage
+    text: labelRoot.languageCode
+    textFormat: Text.PlainText
+    color: labelRoot.host.theme.withAlpha(labelRoot.host.theme.text, 0.55)
+    font.family: labelRoot.host.theme.textFontFamily
+    font.pixelSize: labelRoot.host.theme.size.footnote
+    font.weight: Font.Bold
+    font.letterSpacing: labelRoot.host.theme.tracking(labelRoot.host.theme.textFontFamily, labelRoot.host.theme.size.footnote)
+  }
+
+  Behavior on opacity { id: opacityMotion; MotionAnimation { theme: labelRoot.host.theme; pace: towards(opacityMotion.targetValue, labelRoot.shown && labelRoot.fits ? "fade" : "exit"); curve: "fade" } }
 }

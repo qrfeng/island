@@ -11,10 +11,21 @@ import "../../components"
 // empty search goes back up.
 ListPicker {
   id: tray
+<<<<<<< HEAD
   placeholder: menuItem ? stack.map(function(s) { return s.title }).join(" › ") : "搜索托盘"
   emptyText: menuItem ? "菜单为空" : SystemTray.items.values.length ? "无匹配项" : "托盘暂无内容"
   rowHeight: 44
   visibleRows: 9
+=======
+  // In a control center zone: opening the control center leaves the keyboard
+  // to it, and an app's menu (which Esc or ← leaves) takes it when entered.
+  property bool inZone: false
+  takeFocus: !inZone
+  placeholder: menuItem ? stack.map(function(s) { return s.title }).join(" › ") : "Search tray"
+  emptyText: menuItem ? "Empty menu" : SystemTray.items.values.length ? "Nothing matches" : "Nothing in the tray"
+  rowHeight: 40
+  visibleRows: inZone ? 6 : 9
+>>>>>>> origin/main
   items: menuItem ? menuRows : appRows
   onChosen: function(entry) { choose(entry) }
   onKeyFilter: function(event) {
@@ -26,6 +37,7 @@ ListPicker {
   }
   onActiveChanged: {
     if (!active) { closeMenu(); return }
+    if (inZone) return
     // Opened for one app's menu (a right click on it in the hover capsules).
     var item = host.trayMenuFor
     host.trayMenuFor = null
@@ -76,6 +88,7 @@ ListPicker {
     var opener = openerComponent.createObject(tray, { menu: menu })
     if (opener) stack = stack.concat([{ opener: opener, title: title }])
     clearSearch()
+    if (inZone) focusSearch()
   }
   function goBack() {
     var top = stack[stack.length - 1]
@@ -134,9 +147,9 @@ ListPicker {
         anchors.centerIn: icon
         visible: !icon.visible
         text: trayRow.entry.checked ? "󰄬" : trayRow.entry.kind === "open" ? "󰏌" : ""
-        color: tray.host.theme.muted
+        color: tray.host.theme.secondary
         font.family: tray.host.theme.fontFamily
-        font.pixelSize: tray.host.theme.px(16)
+        font.pixelSize: tray.host.theme.px(18)
       }
       Text {
         anchors.left: icon.right
@@ -149,19 +162,17 @@ ListPicker {
         elide: Text.ElideRight
         color: tray.host.theme.text
         font.family: tray.host.theme.textFontFamily
-        font.letterSpacing: tray.host.theme.tracking(tray.host.theme.textFontFamily, tray.host.theme.px(13))
-        font.pixelSize: tray.host.theme.px(13)
-        font.weight: Font.Medium
+        font.letterSpacing: tray.host.theme.tracking(tray.host.theme.textFontFamily, tray.host.theme.px(14))
+        font.pixelSize: tray.host.theme.px(14)
       }
-      Text {
+      Chevron {
         id: chevron
+        theme: tray.host.theme
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
         visible: !!trayRow.entry.children
-        text: "󰅂"
-        color: tray.host.theme.muted
-        font.family: tray.host.theme.fontFamily
-        font.pixelSize: tray.host.theme.px(16)
+        pixelSize: 14
+        color: tray.host.theme.secondary
       }
     }
   }

@@ -2,22 +2,33 @@ import QtQuick
 import QtQuick.Layouts
 import "../../components"
 
-// A gallery of the same cards used by Control Center, on its own panel.
-// Preview inputs are disabled: dragging a card in (or clicking its +) adds
-// it without changing the represented setting. A card dragged out of the
-// layout onto it is removed.
-Rectangle {
+// The controls that aren't in the grid, in the add panel (see AddPanel): the
+// same cards as the Control Center's, laid out in sections. Preview inputs
+// are disabled: dragging a card in (or clicking its +) adds it without
+// changing the represented setting. A card dragged out of the grid onto the
+// panel is removed (see ControlLayout). Drags go through the grid's layout,
+// `panel.layout`; with its zone out of the Control Center only the + works.
+ColumnLayout {
   id: gallery
-  required property var controlCenter
-  required property var controlLayout
-  readonly property var cc: controlCenter
-  readonly property var controls: controlCenter.controls
-  readonly property var layout: controlLayout
+  required property var panel
+  readonly property var cc: panel.center
+  readonly property var controls: cc.controls
+  readonly property var layout: panel.layout
   readonly property var sections: [
+<<<<<<< HEAD
     { title: "网络", keys: ["wifi", "bluetooth"] },
     { title: "专注与系统", keys: ["focus", "microphoneMute", "night", "awake", "screensaver", "screenshot", "screenrecord", "dictate", "reminder", "game", "power", "keyboard"] },
     { title: "声音与显示", keys: ["sound", "microphone", "display"] },
     { title: "小组件", keys: gallery.cc.host.addons.tiles.map(function(tile) { return tile.key }) }
+=======
+    { title: "Connectivity", keys: ["wifi", "bluetooth"] },
+    { title: "Focus & System", keys: ["focus", "microphoneMute", "night", "awake", "screensaver", "screenshot", "screenrecord", "dictate", "reminder", "game", "power", "keyboard"] },
+    { title: "Sound & Display", keys: ["sound", "microphone", "display"] },
+    // Plugins' tiles are in the panel's Plugins section (see PluginGallery),
+    // which also pins them to the Plugins zone.
+    { title: "Addons", keys: cc.host.addons.tiles.map(function(tile) { return tile.key })
+        .filter(function(key) { return !gallery.controls.isPluginTile(key) }) }
+>>>>>>> origin/main
   ]
   readonly property bool hasResults: {
     for (var i = 0; i < sections.length; i++)
@@ -30,25 +41,20 @@ Rectangle {
         && (!gallery.controls.isMicrophoneControl(key) || gallery.controls.controlPresent(key))
     })
   }
-  function resetScroll() { galleryScroll.contentY = 0 }
 
-  Layout.preferredHeight: panel.implicitHeight + 24
-  radius: gallery.cc.cardRadius
-  color: gallery.cc.host.theme.solid("quiet")
-  border.width: 1
-  border.color: gallery.cc.edge
+  spacing: 12
 
-  ColumnLayout {
-    id: panel
-    anchors.fill: parent
-    anchors.margins: 12
-    anchors.topMargin: 14
-    spacing: 10
-    RowLayout {
+  Repeater {
+    model: gallery.sections
+    delegate: ColumnLayout {
+      id: section
+      required property var modelData
+      readonly property var keys: gallery.keysFor(modelData)
+      visible: keys.length > 0
       Layout.fillWidth: true
-      Layout.leftMargin: 4
-      Layout.rightMargin: 4
+      spacing: 4
       Text {
+<<<<<<< HEAD
         text: "添加控件"
         color: gallery.cc.text
         font.family: gallery.cc.host.theme.textFontFamily
@@ -59,43 +65,42 @@ Rectangle {
       Item { Layout.fillWidth: true }
       Text {
         text: gallery.layout.removeDropActive ? "Release to remove" : "Drag in or click +"
+=======
+        Layout.leftMargin: 6
+        text: section.modelData.title
+>>>>>>> origin/main
         color: gallery.cc.textMuted
         font.family: gallery.cc.host.theme.textFontFamily
-        font.letterSpacing: gallery.cc.host.theme.tracking(gallery.cc.host.theme.textFontFamily, gallery.cc.host.theme.px(11))
-        font.pixelSize: gallery.cc.host.theme.px(11)
+        font.letterSpacing: gallery.cc.host.theme.tracking(gallery.cc.host.theme.textFontFamily, gallery.cc.host.theme.size.callout)
+        font.pixelSize: gallery.cc.host.theme.size.callout
+        font.weight: Font.DemiBold
       }
-    }
-    Flickable {
-      id: galleryScroll
-      OverlayScrollbar { flickable: galleryScroll; parent: galleryScroll; theme: gallery.cc.host.theme }
-      Layout.fillWidth: true
-      Layout.preferredHeight: 260
-      contentWidth: width
-      contentHeight: galleryContents.implicitHeight
-      clip: true
-      boundsBehavior: Flickable.StopAtBounds
-      ColumnLayout {
-        id: galleryContents
-        width: galleryScroll.width
-        spacing: 16
+      GridLayout {
+        Layout.fillWidth: true
+        columns: gallery.panel.cardColumns
+        columnSpacing: 0
+        rowSpacing: 0
         Repeater {
-          model: gallery.sections
-          delegate: ColumnLayout {
-            id: section
-            required property var modelData
-            readonly property var keys: gallery.keysFor(modelData)
-            visible: keys.length > 0
-            Layout.fillWidth: true
-            spacing: 4
-            Text {
-              Layout.leftMargin: 6
-              text: section.modelData.title
-              color: gallery.cc.textMuted
-              font.family: gallery.cc.host.theme.textFontFamily
-              font.letterSpacing: gallery.cc.host.theme.tracking(gallery.cc.host.theme.textFontFamily, gallery.cc.host.theme.px(12))
-              font.pixelSize: gallery.cc.host.theme.px(12)
-              font.weight: Font.DemiBold
+          model: section.keys
+          delegate: Item {
+            id: choice
+            required property string modelData
+            readonly property bool wide: gallery.controls.controlWide(modelData)
+            Layout.preferredWidth: gallery.panel.cardWidth * (wide ? 2 : 1)
+            Layout.columnSpan: wide ? 2 : 1
+            Layout.preferredHeight: (wide ? gallery.cc.sectionHeight : gallery.cc.tileHeight) + 8
+            scale: addMouse.pressed ? 0.98 : 1
+            Behavior on scale { id: scaleMotion; MotionAnimation { theme: gallery.cc.host.theme; pace: towards(scaleMotion.targetValue, addMouse.pressed ? "press" : "standard") } }
+            Loader {
+              anchors.fill: parent
+              anchors.margins: 4
+              enabled: false
+              property var center: gallery.cc
+              property string controlKey: choice.modelData
+              property bool galleryPreview: true
+              sourceComponent: gallery.cc.controlComponent(choice.modelData)
             }
+<<<<<<< HEAD
             GridLayout {
               Layout.fillWidth: true
               columns: 2
@@ -162,11 +167,51 @@ Rectangle {
                   Tooltip { theme: gallery.cc.host.theme;
                     text: "拖拽添加 " + gallery.controls.controlTitle(choice.modelData)
                   }
+=======
+            MouseArea {
+              id: addMouse
+              anchors.fill: parent
+              hoverEnabled: true
+              cursorShape: gallery.layout ? (pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor) : Qt.ArrowCursor
+              preventStealing: true
+              property real pressX: 0
+              property real pressY: 0
+              onPressed: function(mouse) { pressX = mouse.x; pressY = mouse.y }
+              onPositionChanged: function(mouse) {
+                if (!pressed || !gallery.layout) return
+                if (gallery.layout.draggedKey === "" && Math.pow(mouse.x - pressX, 2) + Math.pow(mouse.y - pressY, 2) < 36) return
+                if (gallery.layout.draggedKey === "")
+                  gallery.layout.beginDrag(choice.modelData, true, choice.width - 8, choice.height - 8)
+                gallery.layout.moveDrag(addMouse, mouse.x, mouse.y)
+              }
+              onReleased: function(mouse) {
+                if (gallery.layout && gallery.layout.dragFromGallery && gallery.layout.draggedKey === choice.modelData) {
+                  gallery.layout.moveDrag(addMouse, mouse.x, mouse.y)
+                  gallery.layout.finishDrag()
+>>>>>>> origin/main
                 }
               }
+              onCanceled: if (gallery.layout) gallery.layout.endDrag()
+            }
+            // The card's +, on its corner (inside the Loader's margins).
+            Item {
+              anchors.fill: parent
+              anchors.margins: 4
+              CcEditBadge {
+                center: gallery.cc
+                adding: true
+                shown: !gallery.layout || gallery.layout.draggedKey !== choice.modelData
+                cornerRadius: gallery.cc.cardRadius
+                tip: "Add " + gallery.controls.controlTitle(choice.modelData)
+                onClicked: gallery.controls.setShown(choice.modelData, true)
+              }
+            }
+            Tooltip { theme: gallery.cc.host.theme;
+              text: (gallery.layout ? "Drag to Add " : "Add ") + gallery.controls.controlTitle(choice.modelData)
             }
           }
         }
+<<<<<<< HEAD
         Text {
           visible: !gallery.hasResults
           Layout.fillWidth: true
@@ -179,7 +224,21 @@ Rectangle {
           font.letterSpacing: gallery.cc.host.theme.tracking(gallery.cc.host.theme.textFontFamily, gallery.cc.host.theme.px(13))
           font.pixelSize: gallery.cc.host.theme.px(13)
         }
+=======
+>>>>>>> origin/main
       }
     }
+  }
+  Text {
+    visible: !gallery.hasResults
+    Layout.fillWidth: true
+    Layout.topMargin: 8
+    Layout.bottomMargin: 8
+    horizontalAlignment: Text.AlignHCenter
+    text: "All controls have been added"
+    color: gallery.cc.textMuted
+    font.family: gallery.cc.host.theme.textFontFamily
+    font.letterSpacing: gallery.cc.host.theme.tracking(gallery.cc.host.theme.textFontFamily, gallery.cc.host.theme.size.body)
+    font.pixelSize: gallery.cc.host.theme.size.body
   }
 }

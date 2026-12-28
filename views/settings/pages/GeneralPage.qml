@@ -2,50 +2,77 @@ import QtQuick
 import QtQuick.Layouts
 import "../controls"
 
-// Settings → General: the pill, when it hides, appearance and motion.
+// Settings → General: the clock, when the island hides or makes room, and
+// the Omarchy menu. How it looks is Settings → Appearance.
 ColumnLayout {
   id: page
   required property var view
+  readonly property string settingsPageName: "General"
   readonly property var system: view.host.theme.system
-  visible: view.currentPage === "General"
+  readonly property var settings: view.settings
+  visible: view.currentPage === settingsPageName
   Layout.fillWidth: true
-  spacing: 20
+  spacing: page.view.groupSpacing
 
   SettingsGroup {
     view: page.view
+<<<<<<< HEAD
     title: "胶囊"
+=======
+    title: "Clock"
+>>>>>>> origin/main
     SettingsRow {
       view: page.view
       icon: "󰅐"
       iconTint: page.system.orange
+<<<<<<< HEAD
       label: "时间格式"
       detail: "岛空闲时显示"
+=======
+      label: "Time format"
+      detail: "For the clock on the idle island"
+>>>>>>> origin/main
       SettingsSegmented {
         view: page.view
         options: [{ label: "24-hour", value: true }, { label: "12-hour", value: false }]
-        value: page.view.settings.clock24h
-        onPicked: function(v) { page.view.settings.clock24h = v }
+        value: page.settings.clock24h
+        onPicked: function(v) { page.settings.clock24h = v }
       }
     }
     SettingsRow {
       view: page.view
       icon: "󰖙"
       iconTint: page.system.yellow
+<<<<<<< HEAD
       label: "显示上午/下午"
       detail: "显示在时间后，如 4:22 PM"
       visible: !page.view.settings.clock24h
+=======
+      label: "Show AM/PM"
+      detail: "Adds AM or PM after the time, as in 4:22 PM"
+      visible: !page.settings.clock24h
+      searchable: !page.settings.clock24h
+>>>>>>> origin/main
       SettingsSwitch {
         view: page.view
-        checked: page.view.settings.clockAmPm
-        onToggled: function(on) { page.view.settings.clockAmPm = on }
+        checked: page.settings.clockAmPm
+        onToggled: function(on) { page.settings.clockAmPm = on }
       }
     }
     SettingsRow {
       view: page.view
       icon: "󰃰"
+<<<<<<< HEAD
       iconTint: "#30b0c7"
       label: "时钟样式"
       detail: "只显示时间，或附带星期/日期"
+=======
+      iconTint: page.system.cyan
+      label: "Clock style"
+      detail: "Adds the day or date next to the time, or stacks them"
+      keywords: "date day weekday year numeric stacked"
+      last: true
+>>>>>>> origin/main
       // The button names the style; the menu adds how each one looks now.
       SettingsPopUp {
         readonly property var names: ({
@@ -68,6 +95,7 @@ ColumnLayout {
             : page.view.host.formatClock(page.view.host.clockDate, format)
           return { label: name + " · " + preview, short: name, value: format }
         })
+<<<<<<< HEAD
         value: page.view.settings.clockFormat
         onPicked: function(v) { page.view.settings.clockFormat = v }
       }
@@ -227,12 +255,17 @@ ColumnLayout {
         view: page.view
         checked: page.view.settings.glanceMediaSatelliteBorder !== false
         onToggled: function(on) { page.view.settings.glanceMediaSatelliteBorder = on }
+=======
+        value: page.settings.clockFormat
+        onPicked: function(v) { page.settings.clockFormat = v }
+>>>>>>> origin/main
       }
     }
   }
 
   SettingsGroup {
     view: page.view
+<<<<<<< HEAD
     title: "悬停胶囊"
     visible: (page.view.settings.hoverStyle || (page.view.settings.hoverCapsules ? "capsules" : page.view.settings.hoverExpand ? "expand" : "none")) === "capsules"
     SettingsRow {
@@ -253,14 +286,24 @@ ColumnLayout {
       iconTint: page.system.orange
       label: "Notifications"
       detail: "显示历史条数"
+=======
+    title: "Windows"
+    SettingsRow {
+      view: page.view
+      icon: "󰍽"
+      iconTint: page.system.orange
+      label: "Right-click to hide"
+      detail: "Hide the island; the top edge of the screen brings it back"
+>>>>>>> origin/main
       SettingsSwitch {
         view: page.view
-        checked: page.view.settings.capsuleNotifications !== false
-        onToggled: function(on) { page.view.settings.capsuleNotifications = on }
+        checked: page.settings.hideOnRightClick
+        onToggled: function(on) { page.settings.hideOnRightClick = on }
       }
     }
     SettingsRow {
       view: page.view
+<<<<<<< HEAD
       icon: "󰒓"
       iconTint: page.system.gray
       label: "系统"
@@ -335,34 +378,97 @@ ColumnLayout {
       iconTint: page.system.blue
       label: "有窗口全屏时"
       detail: "全屏应用和视频时滑走"
+=======
+      icon: "󰊓"
+      iconTint: page.system.blue
+      label: "Hide during fullscreen"
+      detail: "Slides away while a fullscreen app or video is showing"
+      keywords: "autohide auto-hide"
+>>>>>>> origin/main
       SettingsSwitch {
         view: page.view
-        checked: page.view.settings.autoHideFullscreen
-        onToggled: function(on) { page.view.settings.autoHideFullscreen = on }
+        checked: page.settings.autoHideFullscreen
+        onToggled: function(on) { page.settings.autoHideFullscreen = on }
       }
     }
     SettingsRow {
       view: page.view
       icon: "󱇙"
       iconTint: page.system.green
+<<<<<<< HEAD
       label: "窗口铺满时"
       detail: "窗口铺满工作区时隐藏岛"
+=======
+      label: "Hide when windows are tiled"
+      detail: "Slides away while tiled windows fill the workspace"
+      keywords: "autohide auto-hide tiling"
+      SettingsSwitch {
+        view: page.view
+        checked: page.settings.autoHideTiling
+        onToggled: function(on) { page.settings.autoHideTiling = on }
+      }
+    }
+    SettingsRow {
+      view: page.view
+      icon: "󰖯"
+      iconTint: page.system.indigo
+      label: "Hide when more than one window is open"
+      detail: "Slides away while the workspace has two or more windows"
+      keywords: "autohide auto-hide multiple windows"
+      SettingsSwitch {
+        view: page.view
+        checked: !!page.settings.autoHideMultipleWindows
+        onToggled: function(on) { page.settings.autoHideMultipleWindows = on }
+      }
+    }
+    SettingsRow {
+      view: page.view
+      icon: "󰹑"
+      iconTint: page.system.cyan
+      label: "Keep windows below the island"
+      detail: "Tiled windows leave room for the island"
+      keywords: "gap margin overlap"
+>>>>>>> origin/main
       last: true
       SettingsSwitch {
         view: page.view
-        checked: page.view.settings.autoHideTiling
-        onToggled: function(on) { page.view.settings.autoHideTiling = on }
+        checked: page.settings.reserveSpace
+        onToggled: function(on) { page.settings.reserveSpace = on }
       }
     }
   }
 
   SettingsGroup {
     view: page.view
+<<<<<<< HEAD
     title: "Omarchy 菜单"
+=======
+    title: "Sound"
+    SettingsRow {
+      view: page.view
+      icon: "󰕾"
+      iconTint: page.system.red
+      label: "Allow volume above 100%"
+      detail: "The slider, scroll wheel and volume keys reach 150%"
+      keywords: "volume boost overdrive loud louder 150 percent audio"
+      last: true
+      SettingsSwitch {
+        view: page.view
+        checked: !!page.settings.volumeBoost
+        onToggled: function(on) { page.settings.volumeBoost = on }
+      }
+    }
+  }
+
+  SettingsGroup {
+    view: page.view
+    title: "Omarchy menu"
+>>>>>>> origin/main
     SettingsRow {
       view: page.view
       icon: "󰀻"
       iconTint: page.system.blue
+<<<<<<< HEAD
       label: "搜索应用"
       detail: "在菜单里搜索时列出匹配的应用"
       last: true
@@ -487,6 +593,16 @@ ColumnLayout {
         options: [{ label: "较快", value: 1 }, { label: "标准", value: 1.5 }, { label: "舒缓", value: 2 }]
         value: page.view.settings.motionScale
         onPicked: function(v) { page.view.settings.motionScale = v }
+=======
+      label: "Include apps in search"
+      detail: "Searching the menu also lists matching apps"
+      keywords: "applications launcher"
+      last: true
+      SettingsSwitch {
+        view: page.view
+        checked: page.settings.menuApps
+        onToggled: function(on) { page.settings.menuApps = on }
+>>>>>>> origin/main
       }
     }
   }

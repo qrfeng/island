@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "../../components"
+import "../../components/KeyNames.js" as KeyNames
 
 // Keybindings: the shared list view over every layer that gets a say in what a
 // keystroke does.
@@ -29,11 +30,17 @@ import "../../components"
 // they are listed dimmed and the cursor steps over them.
 ListPicker {
   id: keybinds
+<<<<<<< HEAD
   // A blank panel with no clue is what made this view impossible to debug
   // remotely, so state the two source counts where they are impossible to miss.
   placeholder: "搜索快捷键（名称或键位，直接打字）"
   emptyText: "这个分组里没有匹配的快捷键"
   rowHeight: 44
+=======
+  placeholder: "Search keybindings"
+  emptyText: "No keybindings match"
+  rowHeight: 40
+>>>>>>> origin/main
   visibleRows: 9
   disabledOpacity: 0.62
   tabs: tabList
@@ -244,7 +251,9 @@ ListPicker {
     }
   }
 
-  // "SUPER SHIFT + RETURN   → Browser\texec\tomarchy-launch-browser"
+  // "SUPER SHIFT + RETURN   → Browser\texec\tomarchy-launch-browser". A
+  // binding with two combos lists them as "SUPER + W / SUPER + Q"; each
+  // becomes its own group of keycaps.
   function parse(raw) {
     var list = []
     String(raw || "").split("\n").forEach(function(line) {
@@ -254,17 +263,24 @@ ListPicker {
       if (arrow === -1) return
       var keys = label.slice(0, arrow).trim()
       var description = label.slice(arrow + 1).trim()
-      var parts = keys.split("+")
-      var mods = parts.length > 1 ? parts[0].trim().split(/\s+/).filter(function(m) { return m }) : []
-      var key = parts.length > 1 ? parts.slice(1).join("+").trim() : keys
+      var combos = keys.split(" / ").map(function(combo) {
+        var parts = combo.split("+")
+        var mods = parts.length > 1 ? parts[0].trim().split(/\s+/).filter(function(m) { return m }) : []
+        var key = parts.length > 1 ? parts.slice(1).join("+").trim() : combo.trim()
+        return mods.concat([key]).map(KeyNames.key)
+      })
       list.push({
         key: keys + " " + description,
         name: description,
+<<<<<<< HEAD
         // Omarchy's wording, kept verbatim: it is the join key into the plugin's
         // Chinese labels, and it stays searchable after the label is replaced.
         english: description,
         chord: keybinds.normChord(keys),
         caps: keybinds.capTokens(mods.concat([key])),
+=======
+        combos: combos,
+>>>>>>> origin/main
         dispatcher: cols[1] || "",
         arg: cols.slice(2).join("\t"),
         search: (description + " " + keys).toLowerCase()
@@ -500,6 +516,7 @@ ListPicker {
         anchors.right: meta.left
         anchors.rightMargin: 10
         anchors.verticalCenter: parent.verticalCenter
+<<<<<<< HEAD
         spacing: 1
         Text {
           width: label.width
@@ -573,32 +590,78 @@ ListPicker {
       }
 
       // Keys as keycaps.
+=======
+        text: String(bindRow.entry.name || "")
+        textFormat: Text.PlainText
+        elide: Text.ElideRight
+        color: keybinds.host.theme.text
+        font.family: keybinds.host.theme.textFontFamily
+        font.letterSpacing: keybinds.host.theme.tracking(keybinds.host.theme.textFontFamily, keybinds.host.theme.px(14))
+        font.pixelSize: keybinds.host.theme.px(14)
+      }
+      // Each combo as keycaps; alternatives joined by "or".
+>>>>>>> origin/main
       Row {
         id: caps
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 4
         Repeater {
+<<<<<<< HEAD
           model: bindRow.e.caps || []
           delegate: Rectangle {
             id: cap
+=======
+          model: bindRow.entry.combos || []
+          delegate: Row {
+            id: combo
+>>>>>>> origin/main
             required property var modelData
-            width: Math.max(26, capLabel.implicitWidth + 14)
-            height: 24
-            radius: 6
-            color: keybinds.host.theme.fill("subtle")
-            border.width: 1
-            border.color: keybinds.host.theme.fill("raised")
+            required property int index
             Text {
-              id: capLabel
-              anchors.centerIn: parent
-              text: String(cap.modelData)
-              textFormat: Text.PlainText
-              color: keybinds.host.theme.text
+              visible: combo.index > 0
+              anchors.verticalCenter: parent.verticalCenter
+              leftPadding: 4
+              rightPadding: 4
+              text: "or"
+              color: keybinds.host.theme.secondary
               font.family: keybinds.host.theme.textFontFamily
-              font.letterSpacing: keybinds.host.theme.tracking(keybinds.host.theme.textFontFamily, keybinds.host.theme.px(11))
-              font.pixelSize: keybinds.host.theme.px(11)
-              font.weight: Font.DemiBold
+              font.letterSpacing: keybinds.host.theme.tracking(keybinds.host.theme.textFontFamily, keybinds.host.theme.px(12))
+              font.pixelSize: keybinds.host.theme.px(12)
+            }
+            Row {
+              spacing: 4
+              Repeater {
+                model: combo.modelData
+                delegate: Rectangle {
+                  id: cap
+                  required property var modelData
+                  width: Math.max(22, capLabel.implicitWidth + 14)
+                  height: 22
+                  radius: 6
+                  color: keybinds.host.theme.tile
+                  // The key's lower edge, a shade lighter, as a keycap's.
+                  Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.leftMargin: parent.radius / 2
+                    anchors.rightMargin: parent.radius / 2
+                    height: 1
+                    color: keybinds.host.theme.wellHover
+                  }
+                  Text {
+                    id: capLabel
+                    anchors.centerIn: parent
+                    text: String(cap.modelData)
+                    textFormat: Text.PlainText
+                    color: keybinds.host.theme.text
+                    font.family: keybinds.host.theme.textFontFamily
+                    font.letterSpacing: keybinds.host.theme.tracking(keybinds.host.theme.textFontFamily, keybinds.host.theme.px(12))
+                    font.pixelSize: keybinds.host.theme.px(12)
+                    font.weight: Font.Medium
+                  }
+                }
+              }
             }
           }
         }

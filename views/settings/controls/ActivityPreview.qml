@@ -19,10 +19,17 @@ Item {
   // `clock`), and the status trailing (in statusColor). Kinds with
   // their own layout (bluetooth, media, workspace, volume) draw the rest below.
   readonly property var sample: ({
+<<<<<<< HEAD
     media: { glyph: "󰝚", glyphColor: "#ffffff" },
     bluetooth: { glyph: "󰋋", glyphColor: "#ffffff" },
     playback: { glyph: "󰏤", glyphColor: "#ffffff", label: "歌曲名 - 歌手" },
     clipboard: { glyph: "󰆏", label: "你好，世界！", status: "已复制", statusColor: accent },
+=======
+    media: { glyph: "󰝚", glyphColor: preview.view.text },
+    bluetooth: { glyph: "󰋋", glyphColor: preview.view.text },
+    playback: { glyph: "󰏤", glyphColor: preview.view.text, label: "Song Title - Artist" },
+    clipboard: { glyph: "󰆏", label: "Hello, world!", status: "Copied", statusColor: accent },
+>>>>>>> origin/main
     downloads: { glyph: "󰁅", glyphColor: positiveColor, label: "12:34", clock: true, status: "2 MB/s", statusColor: positiveColor },
     updates: { glyph: "󰏗", glyphColor: positiveColor, label: "12:34", clock: true, status: "Updating", statusColor: positiveColor },
     network: { glyph: "󰤨", label: "家庭网络", status: "已连接", statusColor: accent },
@@ -38,9 +45,18 @@ Item {
     height: preview.kind === "bluetooth" ? 52 : 40
     scale: Math.min(1.06, preview.width / width)
     radius: height / 2
-    color: "#000000"
-    border.width: 0
+    color: preview.view.host.theme.surfaceBackground
+    border.width: preview.view.host.theme.isLiquidGlass ? 0 : (preview.view.host.theme.isLight ? 1 : 0)
+    border.color: preview.view.host.theme.hairline
     clip: true
+    LiquidGlassOverlay {
+      anchors.fill: parent
+      theme: preview.view.host.theme
+      topRadius: pill.radius
+      bottomRadius: pill.radius
+      strengthScale: 0.9
+      interactive: false
+    }
     layer.enabled: visible
     layer.effect: MultiEffect {
       shadowEnabled: true
@@ -61,28 +77,31 @@ Item {
     Row {
       anchors.centerIn: parent
       visible: preview.kind === "workspace"
-      spacing: 9
+      // As WorkspacePill: 18px slots 8 apart, 6px dots (the text colour at
+      // 0.75 with windows, 0.2 empty), and a capsule just past its slot.
+      spacing: 8
       Repeater {
         model: 5
         delegate: Item {
           id: workspace
           required property int index
-          width: 20; height: 20
+          width: 18; height: 18
           Rectangle {
             anchors.centerIn: parent
-            width: workspace.index === 1 ? 24 : 6
+            width: workspace.index === 1 ? 22 : 6
             height: workspace.index === 1 ? 18 : 6
             radius: height / 2
-            color: workspace.index === 1 ? (preview.colorfulActivities ? "#ffffff" : preview.accent) : workspace.index < 3 ? "#aaaaaa" : "#444444"
+            color: workspace.index === 1 ? (preview.colorfulActivities ? preview.view.text : preview.accent) : preview.view.host.theme.withAlpha(preview.view.host.theme.text, workspace.index < 3 ? 0.75 : 0.2)
             Text {
               anchors.centerIn: parent
               visible: workspace.index === 1
               text: "2"
-              color: preview.colorfulActivities ? "#000000" : preview.view.accentInk
+              color: preview.colorfulActivities ? preview.view.panel : preview.view.accentInk
               font.family: preview.view.host.theme.textFontFamily
-              font.letterSpacing: preview.view.host.theme.tracking(preview.view.host.theme.textFontFamily, preview.view.host.theme.px(11))
-              font.pixelSize: preview.view.host.theme.px(11)
-              font.weight: Font.Bold
+              font.letterSpacing: preview.view.host.theme.tracking(preview.view.host.theme.textFontFamily, preview.view.host.theme.size.callout)
+              font.pixelSize: preview.view.host.theme.size.callout
+              font.weight: Font.Medium
+              font.features: { "tnum": 1 }
             }
           }
         }
@@ -97,7 +116,7 @@ Item {
       width: 28; height: 28
       visible: preview.glyph !== ""
       radius: preview.transfer ? 14 : 7
-      color: preview.kind === "media" ? Qt.tint("#252525", preview.view.host.theme.accentFill("ring")) : "transparent"
+      color: preview.kind === "media" ? Qt.tint(preview.view.well, preview.view.host.theme.accentFill("ring")) : "transparent"
       border.width: preview.transfer ? 2 : 0
       border.color: preview.transfer ? preview.positiveColor : preview.accent
       Text {
@@ -123,6 +142,7 @@ Item {
       width: 25; height: 12
       level: 64
       charging: true
+      color: preview.view.text
       chargingColor: preview.positiveColor
       lowColor: preview.colorfulActivities ? preview.view.host.theme.system.red : preview.accent
     }
@@ -132,7 +152,7 @@ Item {
       anchors.verticalCenter: parent.verticalCenter
       visible: !!preview.sample.label
       text: preview.sample.label || ""
-      color: "#ffffff"
+      color: preview.view.host.theme.text
       font.family: preview.view.host.theme.textFontFamily
       font.letterSpacing: preview.view.host.theme.tracking(preview.view.host.theme.textFontFamily, clock ? preview.view.host.theme.px(12) : preview.view.host.theme.px(10))
       font.pixelSize: clock ? preview.view.host.theme.px(12) : preview.view.host.theme.px(10)
@@ -144,10 +164,10 @@ Item {
       anchors.verticalCenter: parent.verticalCenter
       visible: !!preview.sample.status
       text: preview.sample.status || ""
-      color: preview.sample.statusColor || "#ffffff"
+      color: preview.sample.statusColor || preview.view.text
       font.family: preview.view.host.theme.textFontFamily
-      font.letterSpacing: preview.view.host.theme.tracking(preview.view.host.theme.textFontFamily, preview.view.host.theme.px(10))
-      font.pixelSize: preview.view.host.theme.px(10)
+      font.letterSpacing: preview.view.host.theme.tracking(preview.view.host.theme.textFontFamily, preview.view.host.theme.size.footnote)
+      font.pixelSize: preview.view.host.theme.size.footnote
       font.weight: Font.DemiBold
     }
     Column {
@@ -156,13 +176,22 @@ Item {
       visible: preview.kind === "bluetooth"
       spacing: 1
       Text {
+<<<<<<< HEAD
         text: "已连接"
         color: "#888888"
+=======
+        text: "Connected"
+        color: preview.view.textMuted
+>>>>>>> origin/main
         font.family: preview.view.host.theme.textFontFamily
-        font.letterSpacing: preview.view.host.theme.tracking(preview.view.host.theme.textFontFamily, preview.view.host.theme.px(10))
-        font.pixelSize: preview.view.host.theme.px(10)
+        font.letterSpacing: preview.view.host.theme.tracking(preview.view.host.theme.textFontFamily, preview.view.host.theme.size.footnote)
+        font.pixelSize: preview.view.host.theme.size.footnote
       }
+<<<<<<< HEAD
       Text { text: "耳机"; color: "#ffffff"; font.family: preview.view.host.theme.textFontFamily; font.letterSpacing: preview.view.host.theme.tracking(preview.view.host.theme.textFontFamily, preview.view.host.theme.px(12)); font.pixelSize: preview.view.host.theme.px(12) }
+=======
+      Text { text: "Headphones"; color: preview.view.host.theme.text; font.family: preview.view.host.theme.textFontFamily; font.letterSpacing: preview.view.host.theme.tracking(preview.view.host.theme.textFontFamily, preview.view.host.theme.size.callout); font.pixelSize: preview.view.host.theme.size.callout }
+>>>>>>> origin/main
     }
     Rectangle {
       anchors.right: parent.right
@@ -173,16 +202,16 @@ Item {
       color: "transparent"
       border.width: 2
       border.color: preview.colorfulActivities ? preview.view.host.theme.system.green : preview.accent
-      Text { anchors.centerIn: parent; text: "72"; color: preview.colorfulActivities ? preview.view.host.theme.system.green : preview.accent; font.family: preview.view.host.theme.textFontFamily; font.letterSpacing: preview.view.host.theme.tracking(preview.view.host.theme.textFontFamily, preview.view.host.theme.px(10)); font.pixelSize: preview.view.host.theme.px(10) }
+      Text { anchors.centerIn: parent; text: "72"; color: preview.colorfulActivities ? preview.view.host.theme.system.green : preview.accent; font.family: preview.view.host.theme.textFontFamily; font.letterSpacing: preview.view.host.theme.tracking(preview.view.host.theme.textFontFamily, preview.view.host.theme.size.footnote); font.pixelSize: preview.view.host.theme.size.footnote }
     }
     Text {
       anchors.centerIn: parent
       visible: preview.kind === "media"
       text: "12:34"
-      color: "#ffffff"
+      color: preview.view.host.theme.text
       font.family: preview.view.host.theme.textFontFamily
-      font.letterSpacing: preview.view.host.theme.tracking(preview.view.host.theme.textFontFamily, preview.view.host.theme.px(12))
-      font.pixelSize: preview.view.host.theme.px(12)
+      font.letterSpacing: preview.view.host.theme.tracking(preview.view.host.theme.textFontFamily, preview.view.host.theme.size.callout)
+      font.pixelSize: preview.view.host.theme.size.callout
       font.weight: Font.DemiBold
     }
     Row {

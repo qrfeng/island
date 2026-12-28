@@ -5,7 +5,8 @@ import Quickshell.Io
 // carousel of cards, with the neighbours fading into the island. The selected
 // card stays centered, except that the first and last cards sit flush with
 // the edges. Keyboard: type to filter, ←/→ (or Tab, or the wheel) to move,
-// Enter to apply, Esc to close. Clicking the selected card applies it.
+// Ctrl+N / Ctrl+P to move to the next / previous card, Enter to apply, Esc to
+// close. Clicking the selected card applies it.
 //
 // A switcher provides `items` ([{ key, name, … }], filtered by name),
 // `currentKey` (the active item),
@@ -29,8 +30,8 @@ Item {
   // one is marked by a ring set just outside it (macOS picker style), and
   // the strip is padded so the ring never gets clipped.
   readonly property int cardRadius: host.theme.radii.card
-  readonly property real ringGap: 4
-  readonly property real ringWidth: 2.5
+  readonly property real ringGap: 2
+  readonly property real ringWidth: 2
   readonly property real ringReach: ringGap + ringWidth
   readonly property int pad: Math.ceil(ringReach) + 2
   // Emitted after the apply command finishes, before the picker closes.
@@ -153,7 +154,11 @@ Item {
     anchors.top: parent.top
     placeholder: picker.placeholder
     onKeyPressed: function(event) {
-      if (event.key === Qt.Key_Right || event.key === Qt.Key_Down || (event.key === Qt.Key_Tab && !(event.modifiers & Qt.ShiftModifier))) {
+      if (event.modifiers & Qt.ControlModifier && event.key === Qt.Key_N) {
+        picker.move(1); event.accepted = true
+      } else if (event.modifiers & Qt.ControlModifier && event.key === Qt.Key_P) {
+        picker.move(-1); event.accepted = true
+      } else if (event.key === Qt.Key_Right || event.key === Qt.Key_Down || (event.key === Qt.Key_Tab && !(event.modifiers & Qt.ShiftModifier))) {
         picker.move(1); event.accepted = true
       } else if (event.key === Qt.Key_Left || event.key === Qt.Key_Up || event.key === Qt.Key_Backtab) {
         picker.move(-1); event.accepted = true
@@ -211,7 +216,7 @@ Item {
         width: picker.cardWidth
         height: picker.cardHeight
         scale: cardMouse.pressed ? 0.97 : 1
-        Behavior on scale { MotionAnimation { theme: picker.host.theme; pace: cardMouse.pressed ? "press" : "standard" } }
+        Behavior on scale { id: scaleMotion; MotionAnimation { theme: picker.host.theme; pace: towards(scaleMotion.targetValue, cardMouse.pressed ? "press" : "standard") } }
 
         Loader {
           anchors.fill: parent
@@ -274,8 +279,8 @@ Item {
       text: picker.emptyText
       color: picker.host.theme.muted
       font.family: picker.host.theme.textFontFamily
-      font.letterSpacing: picker.host.theme.tracking(picker.host.theme.textFontFamily, picker.host.theme.px(13))
-      font.pixelSize: picker.host.theme.px(13)
+      font.letterSpacing: picker.host.theme.tracking(picker.host.theme.textFontFamily, picker.host.theme.size.body)
+      font.pixelSize: picker.host.theme.size.body
     }
   }
 
@@ -286,7 +291,7 @@ Item {
     anchors.top: carousel.top
     anchors.bottom: carousel.bottom
     width: 56
-    opacity: carousel.contentX - carousel.originX < -picker.pad + 1 ? 0 : 1
+    opacity: picker.host.theme.isLiquidGlass || carousel.contentX - carousel.originX < -picker.pad + 1 ? 0 : 1
     Behavior on opacity { MotionAnimation { theme: picker.host.theme; pace: "fade"; curve: "fade" } }
     gradient: Gradient {
       orientation: Gradient.Horizontal
@@ -299,7 +304,7 @@ Item {
     anchors.top: carousel.top
     anchors.bottom: carousel.bottom
     width: 56
-    opacity: carousel.contentX - carousel.originX > carousel.contentWidth - carousel.width + picker.pad - 1 ? 0 : 1
+    opacity: picker.host.theme.isLiquidGlass || carousel.contentX - carousel.originX > carousel.contentWidth - carousel.width + picker.pad - 1 ? 0 : 1
     Behavior on opacity { MotionAnimation { theme: picker.host.theme; pace: "fade"; curve: "fade" } }
     gradient: Gradient {
       orientation: Gradient.Horizontal

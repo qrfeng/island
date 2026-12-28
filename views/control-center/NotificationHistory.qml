@@ -4,24 +4,69 @@ import Quickshell.Widgets
 import "../../components"
 
 // The control center's notifications, as macOS's Notification Center: a
-// heading with Clear All over the newest ten as banners, each dismissed by
-// the round × on its corner while hovered. `center` is the ControlCenter.
+// heading with Clear All over the newest ones as banners, each dismissed by
+// the round × on its corner while hovered. An app's notifications are one
+// stack, newest on top, that unfolds with "Show n more". One still on screen
+// shows its buttons (Open, Edit…). `center` is the ControlCenter. An XSmall
+// zone is one line, a Small one the same banners compact (and Clear All kept
+// over them), both drawn by NotificationGlance (see `zoneSize`, set by
+// ZoneCard).
 ColumnLayout {
   id: history
   required property var center
+  property string zoneSize: "normal"
+  // The height the zone was given (set by ZoneCard): informative, this zone's
+  // own height never follows it.
+  property real zoneRoom: Number.POSITIVE_INFINITY
+  readonly property bool normal: history.zoneSize === "normal"
+  readonly property bool xs: history.zoneSize === "xsmall"
   readonly property bool empty: history.center.host.notifications.history.length === 0
-  visible: !history.center.editMode
   Layout.fillWidth: true
-  Layout.topMargin: 4
-  spacing: 6
+  spacing: 8
   // Off for the first layout each time the control center opens (as the
   // grid's cardsSettled), so only changes made while it's showing animate.
   property bool settled: false
+  // The stacks unfolded, by stack id.
+  property var unfolded: ({})
+  // The banners in order: each stack's newest, then, when it is unfolded, the
+  // rest of it.
+  readonly property var shownRows: {
+    var out = []
+    var stacks = history.center.host.notifications.stacks
+    for (var i = 0; i < stacks.length; i++) {
+      var open = !!history.unfolded[stacks[i].id]
+      out.push(Object.assign({}, stacks[i].head, { stackSize: 1 + stacks[i].rest.length, stackOpen: open, stackId: stacks[i].id }))
+      for (var j = 0; open && j < stacks[i].rest.length; j++) out.push(Object.assign({}, stacks[i].rest[j], { child: true }))
+    }
+    return out
+  }
+  function toggleStack(id) {
+    var next = Object.assign({}, history.unfolded)
+    next[id] = !next[id]
+    history.unfolded = next
+  }
+  // A stack that's gone (cleared, expired) must not come back unfolded when
+  // its app notifies again.
+  Connections {
+    target: history.center.host.notifications
+    function onStacksChanged() {
+      var live = {}
+      history.center.host.notifications.stacks.forEach(function(s) { live[s.id] = true })
+      var next = {}
+      var changed = false
+      for (var id in history.unfolded) {
+        if (live[id]) next[id] = history.unfolded[id]
+        else changed = true
+      }
+      if (changed) history.unfolded = next
+    }
+  }
   Connections {
     target: history.center
     function onActiveChanged() {
       history.settled = false
-      if (history.center.active) historySettleTimer.restart()
+      if (!history.center.active) return
+      historySettleTimer.restart()
     }
   }
   Timer {
@@ -29,38 +74,50 @@ ColumnLayout {
     interval: history.center.host.theme.motionDuration("morph")
     onTriggered: history.settled = history.center.active
   }
+  // What "2m ago" counts from, kept current only while it's on screen.
+  property real now: Date.now()
+  Timer {
+    interval: 20000
+    repeat: true
+    running: history.center.active
+    triggeredOnStart: true
+    onTriggered: history.now = Date.now()
+  }
 
+  // Small keeps the heading and Clear All, but not over nothing: then it is
+  // the one "No notifications" line.
   RowLayout {
+    visible: history.normal || (!history.xs && !history.empty)
     Layout.fillWidth: true
-    Layout.leftMargin: 8
+    // In line with the text inside the tiles and banners.
+    Layout.leftMargin: 14
     Layout.rightMargin: 2
     Text {
       text: "通知"
-      color: history.center.text
+      color: history.center.textMuted
       font.family: history.center.host.theme.textFontFamily
-      font.pixelSize: history.center.host.theme.px(13)
+      font.pixelSize: history.center.host.theme.size.body
       font.weight: Font.DemiBold
-      font.letterSpacing: -0.1
+      font.letterSpacing: history.center.host.theme.tracking(history.center.host.theme.textFontFamily, history.center.host.theme.size.body)
     }
     Item { Layout.fillWidth: true }
     // macOS's round ×, widening into "Clear All" while hovered.
     Rectangle {
       scale: clearMouse.pressed ? 0.94 : 1
-      Behavior on scale { MotionAnimation { theme: history.center.host.theme; pace: clearMouse.pressed ? "press" : "standard" } }
+      Behavior on scale { id: scaleMotion; MotionAnimation { theme: history.center.host.theme; pace: towards(scaleMotion.targetValue, clearMouse.pressed ? "press" : "standard") } }
       // Goes with the banners it clears.
       opacity: history.empty ? 0 : 1
       visible: opacity > 0.01
       Behavior on opacity {
+        id: opacityMotion
         enabled: history.settled
-        MotionAnimation { theme: history.center.host.theme; pace: history.empty ? "exit" : "fade"; curve: history.empty ? "exit" : "fade" }
+        MotionAnimation { theme: history.center.host.theme; pace: towards(opacityMotion.targetValue, history.empty ? "exit" : "fade"); curve: towards(opacityMotion.targetValue, history.empty ? "exit" : "fade") }
       }
       implicitWidth: clearMouse.containsMouse ? clearLabel.implicitWidth + 20 : 22
       implicitHeight: 22
       radius: height / 2
       clip: true
-      color: clearMouse.containsMouse ? history.center.wellHover : history.center.card
-      border.width: 1
-      border.color: history.center.edge
+      color: clearMouse.containsMouse ? history.center.wellHover : "transparent"
       Behavior on color { MotionColorAnimation { theme: history.center.host.theme } }
       Behavior on implicitWidth { MotionAnimation { theme: history.center.host.theme; pace: "quick" } }
       Text {
@@ -79,8 +136,8 @@ ColumnLayout {
         text: "全部清除"
         color: history.center.text
         font.family: history.center.host.theme.textFontFamily
-        font.letterSpacing: history.center.host.theme.tracking(history.center.host.theme.textFontFamily, history.center.host.theme.px(11))
-        font.pixelSize: history.center.host.theme.px(11)
+        font.letterSpacing: history.center.host.theme.tracking(history.center.host.theme.textFontFamily, history.center.host.theme.size.subheadline)
+        font.pixelSize: history.center.host.theme.size.subheadline
         font.weight: Font.Medium
         Behavior on opacity { MotionAnimation { theme: history.center.host.theme; pace: "fade"; curve: "fade" } }
       }
@@ -97,7 +154,7 @@ ColumnLayout {
 
   // Fades in as the last banners go out; it isn't in the way of new ones.
   Text {
-    visible: history.empty
+    visible: history.normal && history.empty
     opacity: history.empty ? 1 : 0
     Behavior on opacity { enabled: history.settled; MotionAnimation { theme: history.center.host.theme; pace: "fade"; curve: "fade" } }
     Layout.fillWidth: true
@@ -107,8 +164,21 @@ ColumnLayout {
     text: "暂无通知"
     color: history.center.textMuted
     font.family: history.center.host.theme.textFontFamily
-    font.letterSpacing: history.center.host.theme.tracking(history.center.host.theme.textFontFamily, history.center.host.theme.px(13))
-    font.pixelSize: history.center.host.theme.px(13)
+    font.letterSpacing: history.center.host.theme.tracking(history.center.host.theme.textFontFamily, history.center.host.theme.size.body)
+    font.pixelSize: history.center.host.theme.size.body
+  }
+
+  Loader {
+    active: !history.normal
+    visible: active
+    Layout.fillWidth: true
+    sourceComponent: NotificationGlance {
+      center: history.center
+      zoneSize: history.zoneSize
+      rows: history.shownRows
+      now: history.now
+      onStackToggled: function(id) { history.toggleStack(id) }
+    }
   }
 
   ListView {
@@ -116,28 +186,36 @@ ColumnLayout {
     // Clear All (or dismissing the last banner) lets the rows fade out and
     // the frame close before the list goes, rather than dropping it at once.
     opacity: history.empty ? 0 : 1
-    visible: opacity > 0.01
+    visible: history.normal && opacity > 0.01
     Behavior on opacity {
+      id: opacityMotion2
       enabled: history.settled
-      MotionAnimation { theme: history.center.host.theme; pace: history.empty ? "exit" : "fade"; curve: history.empty ? "exit" : "fade" }
+      MotionAnimation { theme: history.center.host.theme; pace: towards(opacityMotion2.targetValue, history.empty ? "exit" : "fade"); curve: towards(opacityMotion2.targetValue, history.empty ? "exit" : "fade") }
     }
     Layout.fillWidth: true
     // Out by the × button's overhang, so the banners line up with the cards.
     Layout.leftMargin: -6
     // Grows and shrinks with the rows as they come and go, instead of
     // jumping to the new content height while they're still animating.
-    property real frameHeight: history.empty ? 0 : Math.min(contentHeight, 320)
+    // The zone never scrolls: every banner shows, and the island's page
+    // scrolls when they're too many.
+    property real frameHeight: history.empty ? 0 : contentHeight
     Behavior on frameHeight { enabled: history.settled; MotionAnimation { theme: history.center.host.theme; pace: "standard" } }
     Layout.preferredHeight: frameHeight
     clip: true
-    spacing: 4
-    boundsBehavior: Flickable.StopAtBounds
+    // The × overhang above each banner is the 6 between banners.
+    spacing: 0
+    // Not a scroller: a ListView only for its add/remove/displaced transitions.
+    interactive: false
+    // Builds every banner (the service bounds the history), so contentHeight
+    // is the real one rather than an estimate from what fit the frame.
+    cacheBuffer: 1000000
     // Kept by key, so dismissing one slides the rest up instead of
     // rebuilding every banner.
     model: noteRows.model
     KeyedListModel {
       id: noteRows
-      values: history.center.host.notifications.history
+      values: history.shownRows
       keyOf: function(row) { return history.center.host.notifications.key(row) }
     }
     // A banner fades in where it lands and out where it was, and the rest
@@ -157,28 +235,6 @@ ColumnLayout {
       MotionAnimation { theme: history.center.host.theme; property: "y"; pace: "standard" }
       MotionAnimation { theme: history.center.host.theme; properties: "opacity,scale"; to: 1; pace: "fade"; curve: "fade" }
     }
-    // Soft edges where the list runs on above or below, as in Settings.
-    Repeater {
-      model: [
-        { top: true, shown: notes.contentY - notes.originY > 1 },
-        { top: false, shown: notes.contentY - notes.originY < notes.contentHeight - notes.height - 1 }
-      ]
-      delegate: Rectangle {
-        required property var modelData
-        parent: notes
-        z: 1
-        anchors.left: parent.left
-        anchors.right: parent.right
-        y: modelData.top ? 0 : notes.height - height
-        height: 24
-        opacity: modelData.shown ? 1 : 0
-        Behavior on opacity { MotionAnimation { theme: history.center.host.theme; pace: "fade"; curve: "fade" } }
-        gradient: Gradient {
-          GradientStop { position: 0; color: modelData.top ? history.center.host.theme.background : "transparent" }
-          GradientStop { position: 1; color: modelData.top ? "transparent" : history.center.host.theme.background }
-        }
-      }
-    }
     // Inset by the × button's overhang, which sits on the banner's corner.
     delegate: Item {
       id: note
@@ -190,15 +246,31 @@ ColumnLayout {
       readonly property bool hovered: noteHover.hovered
       HoverHandler { id: noteHover }
       width: ListView.view.width
-      height: banner.height + 6
+      readonly property bool stacked: !!note.modelData.stackSize && note.modelData.stackSize > 1
+      // The unfolded rest of a stack sits inset under its newest.
+      readonly property real inset: note.modelData.child ? 14 : 0
+      height: banner.height + 6 + (stacked && !note.modelData.stackOpen ? 8 : 0)
+      // The notifications behind the top one of a folded stack.
+      Rectangle {
+        visible: note.stacked && !note.modelData.stackOpen
+        x: 6 + 10
+        y: banner.y + banner.height - 4
+        width: banner.width - 20
+        height: 12
+        radius: history.center.host.theme.radii.card
+        color: history.center.tile
+        border.width: 1
+        border.color: history.center.edge
+      }
       Rectangle {
         id: banner
         scale: noteMouse.pressed ? 0.98 : 1
-        Behavior on scale { MotionAnimation { theme: history.center.host.theme; pace: noteMouse.pressed ? "press" : "standard" } }
-        x: 6
+        Behavior on scale { id: scaleMotion2; MotionAnimation { theme: history.center.host.theme; pace: towards(scaleMotion2.targetValue, noteMouse.pressed ? "press" : "standard") } }
+        x: 6 + note.inset
         y: 6
-        width: parent.width - 6
-        height: Math.max(noteBody.implicitHeight, 36) + 24
+        width: parent.width - 6 - note.inset
+        // 11 above and below, 14 at the sides: one row height for all.
+        height: Math.max(noteBody.implicitHeight, avatar.height) + 22
         radius: history.center.host.theme.radii.card
         color: note.hovered ? history.center.tile : history.center.card
         border.width: 1
@@ -218,59 +290,24 @@ ColumnLayout {
         }
         // The notification's image or app icon; the banner's accent bell
         // tile when there's none (or it fails to load).
-        ClippingRectangle {
+        NotificationGlance.Avatar {
           id: avatar
-          // A live image handle dies with the shell; fall back to the app
-          // icon (then the bell) when it no longer loads.
-          property bool imageFailed: false
-          readonly property string source: history.center.host.notifications.iconSource(note.modelData, imageFailed)
-          readonly property var brand: history.center.host.notifications.brand(note.modelData)
+          center: history.center
+          row: note.modelData
           anchors.left: parent.left
-          anchors.leftMargin: 12
+          anchors.leftMargin: 14
           anchors.top: parent.top
-          anchors.topMargin: 12
-          width: 36; height: 36; radius: history.center.host.theme.radii.large
-          readonly property bool generic: !brand && noteIcon.status !== Image.Ready
-          color: brand ? brand.tile : "transparent"
-          // Same tile as the banner (NotificationPill), so a notification
-          // looks the same on the pill and here.
-          Rectangle {
-            anchors.fill: parent
-            visible: avatar.generic
-            gradient: Gradient {
-              GradientStop { position: 0; color: Qt.lighter(history.center.host.theme.accent, 1.25) }
-              GradientStop { position: 1; color: history.center.host.theme.accent }
-            }
-          }
-          Image {
-            id: noteIcon
-            anchors.fill: parent
-            source: avatar.source
-            sourceSize.width: 60
-            sourceSize.height: 60
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
-            visible: status === Image.Ready
-            onStatusChanged: if (status === Image.Error) avatar.imageFailed = true
-          }
-          Text {
-            anchors.centerIn: parent
-            visible: noteIcon.status !== Image.Ready
-            text: avatar.brand ? avatar.brand.glyph : "󰂚"
-            color: avatar.brand ? avatar.brand.ink : history.center.host.theme.accentText
-            font.family: "JetBrainsMono Nerd Font"
-            font.pixelSize: history.center.host.theme.px(20)
-          }
+          anchors.topMargin: 11
         }
         Column {
           id: noteBody
           anchors.left: avatar.right
-          anchors.leftMargin: 10
+          anchors.leftMargin: 12
           anchors.right: parent.right
           anchors.rightMargin: 14
           anchors.top: parent.top
-          anchors.topMargin: 12
-          spacing: 1
+          anchors.topMargin: 11
+          spacing: 2
           // Like macOS's Notification Center: the title with the time on
           // the same line (the icon already says which app).
           Item {
@@ -283,45 +320,110 @@ ColumnLayout {
               anchors.rightMargin: 8
               text: history.center.host.notifications.title(note.modelData)
               textFormat: Text.PlainText
+              // One line unless Settings asks for the whole title.
+              wrapMode: history.center.host.settings.notificationFullText ? Text.Wrap : Text.NoWrap
               elide: Text.ElideRight
               color: history.center.text
               font.family: history.center.host.theme.textFontFamily
-              font.pixelSize: history.center.host.theme.px(13)
+              font.pixelSize: history.center.host.theme.size.body
               font.weight: Font.DemiBold
-              font.letterSpacing: -0.1
+              font.letterSpacing: history.center.host.theme.tracking(history.center.host.theme.textFontFamily, history.center.host.theme.size.body)
             }
             Text {
               id: noteAge
               anchors.right: parent.right
               anchors.baseline: noteTitle.baseline
-              text: history.center.host.notifications.age(note.modelData.timestamp)
+              text: history.center.host.notifications.age(note.modelData.timestamp, history.now)
               textFormat: Text.PlainText
-              color: history.center.textMuted
+              color: history.center.host.theme.tertiary
               font.family: history.center.host.theme.textFontFamily
               font.letterSpacing: history.center.host.theme.tracking(history.center.host.theme.textFontFamily, history.center.host.theme.px(11))
               font.pixelSize: history.center.host.theme.px(11)
+              font.features: { "tnum": 1 }
             }
           }
           Text {
             width: parent.width
+            // Kept when empty, so a row without a message is as tall.
             text: String(note.modelData.body || "")
-            visible: text !== ""
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
-            maximumLineCount: 4
+            // One line unless Settings asks for the whole message.
+            maximumLineCount: history.center.host.settings.notificationFullText ? 100000 : 1
             elide: Text.ElideRight
             lineHeight: 1.08
-            color: history.center.host.theme.withAlpha(history.center.text, 0.78)
+            color: history.center.textMuted
             font.family: history.center.host.theme.textFontFamily
             font.letterSpacing: history.center.host.theme.tracking(history.center.host.theme.textFontFamily, history.center.host.theme.px(12))
             font.pixelSize: history.center.host.theme.px(12)
+          }
+          // The buttons of a notification still on screen.
+          Row {
+            visible: history.center.host.settings.notificationButtons && !!note.modelData.isActive && (note.modelData.actions || []).length > 0
+            topPadding: 5
+            spacing: 6
+            Repeater {
+              model: note.modelData.actions || []
+              delegate: Rectangle {
+                required property var modelData
+                required property int index
+                width: Math.min(actionLabel.implicitWidth + 24, 110)
+                height: 24
+                radius: height / 2
+                color: actionMouse.pressed ? history.center.wellHover : actionMouse.containsMouse ? history.center.wellHover : history.center.well
+                Behavior on color { MotionColorAnimation { theme: history.center.host.theme } }
+                Text {
+                  id: actionLabel
+                  anchors.centerIn: parent
+                  width: parent.width - 16
+                  horizontalAlignment: Text.AlignHCenter
+                  text: String(modelData.label || "")
+                  textFormat: Text.PlainText
+                  elide: Text.ElideRight
+                  color: history.center.text
+                  font.family: history.center.host.theme.textFontFamily
+                  font.pixelSize: history.center.host.theme.size.callout
+                  font.weight: Font.Medium
+                }
+                MouseArea {
+                  id: actionMouse
+                  anchors.fill: parent
+                  hoverEnabled: true
+                  cursorShape: Qt.PointingHandCursor
+                  onClicked: history.center.host.notifications.runAction(note.modelData, index)
+                }
+              }
+            }
+          }
+          // Unfolds or folds the app's stack.
+          Item {
+            visible: note.stacked
+            width: parent.width
+            height: stackToggle.implicitHeight + 4
+            Text {
+              id: stackToggle
+              anchors.left: parent.left
+              anchors.bottom: parent.bottom
+              text: note.modelData.stackOpen ? "Show Less" : "Show " + (note.modelData.stackSize - 1) + " More"
+              color: history.center.host.theme.accent
+              font.family: history.center.host.theme.textFontFamily
+              font.pixelSize: history.center.host.theme.size.subheadline
+              font.weight: Font.DemiBold
+              MouseArea {
+                anchors.fill: parent
+                anchors.margins: -4
+                cursorShape: Qt.PointingHandCursor
+                onClicked: history.toggleStack(note.modelData.stackId)
+              }
+            }
           }
         }
       }
       // macOS's × on the banner's corner, while the banner is hovered.
       Rectangle {
+        x: note.inset
         scale: closeMouse.pressed ? 0.9 : 1
-        Behavior on scale { MotionAnimation { theme: history.center.host.theme; pace: closeMouse.pressed ? "press" : "standard" } }
+        Behavior on scale { id: scaleMotion3; MotionAnimation { theme: history.center.host.theme; pace: towards(scaleMotion3.targetValue, closeMouse.pressed ? "press" : "standard") } }
         width: 20; height: 20; radius: 10
         opacity: note.hovered ? 1 : 0
         visible: opacity > 0
@@ -341,9 +443,16 @@ ColumnLayout {
           id: closeMouse
           anchors.fill: parent
           anchors.margins: -3
-          onClicked: history.center.host.notifications.dismiss(note.modelData)
+          // A folded stack goes whole; unfolded, each × is its own banner's.
+          readonly property bool wholeStack: note.stacked && !note.modelData.stackOpen
+          onClicked: {
+            var notifications = history.center.host.notifications
+            if (!wholeStack) { notifications.dismiss(note.modelData); return }
+            var stack = notifications.stacks.find(function(s) { return s.id === note.modelData.stackId })
+            if (stack) notifications.dismissAll([stack.head].concat(stack.rest))
+          }
         }
-        Tooltip { theme: history.center.host.theme; text: "清除" }
+        Tooltip { theme: history.center.host.theme; text: closeMouse.wholeStack ? "清除堆叠" : "关闭" }
       }
     }
   }

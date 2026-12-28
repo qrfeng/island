@@ -28,7 +28,7 @@ IslandPill {
     width: 24
     horizontalAlignment: Text.AlignHCenter
     text: osd.host.osdIcon
-    color: "#ffffff"
+    color: osd.host.theme.text
     font.family: osd.host.theme.fontFamily
     font.pixelSize: osd.host.theme.px(21)
     opacity: reveal.leadingIn
@@ -45,7 +45,9 @@ IslandPill {
     anchors.verticalCenter: parent.verticalCenter
     height: 5
     radius: height / 2
-    color: Qt.tint("#2a2a2a", osd.host.theme.accentFill("soft"))
+    color: osd.host.theme.isLiquidGlass
+      ? osd.host.theme.withAlpha(osd.host.theme.text, 0.18)
+      : Qt.tint("#2a2a2a", osd.host.theme.accentFill("soft"))
     opacity: reveal.middleIn
     PillPart { progress: reveal.middleIn; scaleFrom: 0.94 }
     Rectangle {
@@ -65,10 +67,10 @@ IslandPill {
     width: Math.max(36, implicitWidth)
     horizontalAlignment: Text.AlignRight
     text: osd.host.osdMessage
-    color: "#ffffff"
+    color: osd.host.theme.text
     font.family: osd.host.theme.textFontFamily
-    font.letterSpacing: osd.host.theme.tracking(osd.host.theme.textFontFamily, osd.host.theme.px(12))
-    font.pixelSize: osd.host.theme.px(12)
+    font.letterSpacing: osd.host.theme.tracking(osd.host.theme.textFontFamily, osd.host.theme.size.callout)
+    font.pixelSize: osd.host.theme.size.callout
     font.weight: Font.DemiBold
     font.features: { "tnum": 1 }
     opacity: reveal.trailingIn
@@ -85,11 +87,11 @@ IslandPill {
     text: osd.host.osdMessage
     textFormat: Text.PlainText
     elide: Text.ElideRight
-    color: "#ffffff"
+    color: osd.host.theme.text
     font.family: osd.host.theme.textFontFamily
-    font.letterSpacing: osd.host.theme.tracking(osd.host.theme.textFontFamily, osd.host.theme.px(13))
+    font.letterSpacing: osd.host.theme.tracking(osd.host.theme.textFontFamily, osd.host.theme.size.body)
     font.features: { "tnum": 1 }
-    font.pixelSize: osd.host.theme.px(13)
+    font.pixelSize: osd.host.theme.size.body
     font.weight: Font.Medium
     opacity: reveal.middleIn
     transformOrigin: Item.Left

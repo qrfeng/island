@@ -80,12 +80,12 @@ IslandPill {
     text: pill.activity.title || ""
     textFormat: Text.PlainText
     elide: Text.ElideRight
-    color: "#ffffff"
+    color: pill.host.theme.text
     font.family: pill.host.theme.textFontFamily
     font.features: { "tnum": 1 }
-    font.pixelSize: pill.host.theme.px(13)
+    font.pixelSize: pill.host.theme.size.body
     font.weight: Font.Medium
-    font.letterSpacing: -0.2
+    font.letterSpacing: pill.host.theme.tracking(pill.host.theme.textFontFamily, pill.host.theme.size.body)
   }
 
   // Trailing: the status (with a device's battery), a beat after the rest.
@@ -103,9 +103,9 @@ IslandPill {
       text: pill.activity.status || ""
       color: pill.statusColor
       font.family: pill.host.theme.textFontFamily
-      font.pixelSize: pill.host.theme.px(13)
+      font.pixelSize: pill.host.theme.size.body
       font.weight: Font.DemiBold
-      font.letterSpacing: -0.2
+      font.letterSpacing: pill.host.theme.tracking(pill.host.theme.textFontFamily, pill.host.theme.size.body)
       font.features: { "tnum": 1 }
     }
     BatteryIcon {
@@ -161,11 +161,11 @@ IslandPill {
     Text {
       width: parent.width
       text: pill.activity.status || ""
-      color: "#888888"
+      color: pill.host.theme.muted
       font.family: pill.host.theme.textFontFamily
-      font.letterSpacing: pill.host.theme.tracking(pill.host.theme.textFontFamily, pill.host.theme.px(13))
+      font.letterSpacing: pill.host.theme.tracking(pill.host.theme.textFontFamily, pill.host.theme.size.body)
       font.features: { "tnum": 1 }
-      font.pixelSize: pill.host.theme.px(13)
+      font.pixelSize: pill.host.theme.size.body
       font.weight: Font.Medium
     }
     Text {
@@ -173,12 +173,12 @@ IslandPill {
       text: pill.activity.title || ""
       textFormat: Text.PlainText
       elide: Text.ElideRight
-      color: "#ffffff"
+      color: pill.host.theme.text
       font.family: pill.host.theme.textFontFamily
       font.features: { "tnum": 1 }
-      font.pixelSize: pill.host.theme.px(15)
+      font.pixelSize: pill.host.theme.size.title3
       font.weight: Font.Medium
-      font.letterSpacing: -0.2
+      font.letterSpacing: pill.host.theme.tracking(pill.host.theme.textFontFamily, pill.host.theme.size.title3)
     }
   }
   // Battery ring: a dim track, the level around it, the percentage inside.
@@ -189,7 +189,7 @@ IslandPill {
     visible: pill.isDevice
     readonly property bool reporting: pill.deviceBattery >= 0
     property real present: reporting ? 1 : 0
-    Behavior on present { MotionAnimation { theme: pill.host.theme; pace: ring.reporting ? "fade" : "exit"; curve: "fade" } }
+    Behavior on present { id: presentMotion; MotionAnimation { theme: pill.host.theme; pace: towards(presentMotion.targetValue, ring.reporting ? "fade" : "exit"); curve: "fade" } }
     anchors.right: parent.right
     anchors.rightMargin: 16
     anchors.verticalCenter: parent.verticalCenter
@@ -235,8 +235,8 @@ IslandPill {
         text: ring.reporting ? pill.deviceBattery : ""
         color: pill.ringColor
         font.family: pill.host.theme.textFontFamily
-        font.letterSpacing: pill.host.theme.tracking(pill.host.theme.textFontFamily, pill.host.theme.px(13))
-        font.pixelSize: pill.host.theme.px(13)
+        font.letterSpacing: pill.host.theme.tracking(pill.host.theme.textFontFamily, pill.host.theme.size.body)
+        font.pixelSize: pill.host.theme.size.body
         font.weight: Font.DemiBold
         font.features: { "tnum": 1 }
       }

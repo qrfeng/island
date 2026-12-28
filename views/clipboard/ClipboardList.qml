@@ -19,6 +19,7 @@ import "file:///usr/share/omarchy/shell/plugins/clipboard/ClipboardHistory.js" a
 // searching or paging never loses them.
 ListPicker {
   id: clipboard
+<<<<<<< HEAD
   placeholder: "搜索剪贴板"
   // One line, worded for the current state.
   hint: confirmClear ? "再按一次 Ctrl+Shift+D 真的清空（置顶保留）" :
@@ -26,6 +27,17 @@ ListPicker {
         "Enter 粘贴 · Ctrl+Enter 置顶 · Delete 删除 · Ctrl+Space 多选"
   emptyText: query !== "" ? "无匹配内容" : "剪贴板历史为空"
   rowHeight: 44
+=======
+  placeholder: "Search clipboard"
+  emptyText: history.length ? "Nothing matches" : "Clipboard history is empty"
+  // 38 px rows, 2 px apart, lit one at a time (the pointer moves the
+  // selection).
+  rowHeight: 38
+  rowGap: 2
+  rowRadius: 8
+  rowPadding: 10
+  hoverSelects: true
+>>>>>>> origin/main
   visibleRows: 9
   // Room for the image preview even when only a few entries match.
   minRows: 5
@@ -331,8 +343,8 @@ ListPicker {
             elide: Text.ElideMiddle
             color: clipboard.host.theme.secondary
             font.family: clipboard.host.theme.textFontFamily
-            font.letterSpacing: clipboard.host.theme.tracking(clipboard.host.theme.textFontFamily, clipboard.host.theme.px(11))
-            font.pixelSize: clipboard.host.theme.px(11)
+            font.letterSpacing: clipboard.host.theme.tracking(clipboard.host.theme.textFontFamily, clipboard.host.theme.size.subheadline)
+            font.pixelSize: clipboard.host.theme.size.subheadline
           }
         }
         Text {
@@ -341,8 +353,8 @@ ListPicker {
           text: "图片不可用"
           color: clipboard.host.theme.muted
           font.family: clipboard.host.theme.textFontFamily
-          font.letterSpacing: clipboard.host.theme.tracking(clipboard.host.theme.textFontFamily, clipboard.host.theme.px(12))
-          font.pixelSize: clipboard.host.theme.px(12)
+          font.letterSpacing: clipboard.host.theme.tracking(clipboard.host.theme.textFontFamily, clipboard.host.theme.size.callout)
+          font.pixelSize: clipboard.host.theme.size.callout
         }
         Text {
           anchors.fill: parent
@@ -354,8 +366,8 @@ ListPicker {
           clip: true
           color: clipboard.host.theme.text
           font.family: clipboard.host.theme.textFontFamily
-          font.letterSpacing: clipboard.host.theme.tracking(clipboard.host.theme.textFontFamily, clipboard.host.theme.px(15))
-          font.pixelSize: clipboard.host.theme.px(15)
+          font.letterSpacing: clipboard.host.theme.tracking(clipboard.host.theme.textFontFamily, clipboard.host.theme.size.title3)
+          font.pixelSize: clipboard.host.theme.size.title3
           lineHeight: 1.3
         }
       }
@@ -380,7 +392,7 @@ ListPicker {
         id: badge
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
-        width: 28; height: 28
+        width: 24; height: 24
         ClippingRectangle {
           anchors.fill: parent
           radius: 6
@@ -390,8 +402,8 @@ ListPicker {
             id: thumb
             anchors.fill: parent
             source: clipRow.hasPreview ? "file://" + clipRow.entry.previewImage : ""
-            sourceSize.width: 56
-            sourceSize.height: 56
+            sourceSize.width: 48
+            sourceSize.height: 48
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
           }
@@ -409,11 +421,12 @@ ListPicker {
           anchors.centerIn: parent
           visible: !(clipRow.hasPreview && thumb.status === Image.Ready) && clipRow.swatch === null
           text: clipRow.entry.entryType === "image" ? "󰋩" : clipRow.entry.entryType === "file" ? "󰈔" : clipRow.isLink ? "󰌷" : "󰦨"
-          color: clipRow.selected ? clipboard.host.theme.text : clipboard.host.theme.muted
+          color: clipboard.host.theme.tertiary
           font.family: clipboard.host.theme.fontFamily
-          font.pixelSize: clipboard.host.theme.px(18)
+          font.pixelSize: clipboard.host.theme.px(15)
         }
       }
+<<<<<<< HEAD
       // Right-hand marks: pinned, ticked. With neither visible the Row is
       // zero-wide and the text still spans the whole row.
       Row {
@@ -445,16 +458,33 @@ ListPicker {
         anchors.leftMargin: 12
         anchors.right: pinMark.left
         anchors.rightMargin: pinMark.visible ? 8 : 0
+=======
+      // One line: line breaks and tabs read as spaces, and a long entry ends
+      // in an ellipsis.
+      Text {
+        anchors.left: badge.right
+        anchors.leftMargin: 12
+        anchors.right: pasteHint.visible ? pasteHint.left : parent.right
+        anchors.rightMargin: pasteHint.visible ? 12 : 0
+>>>>>>> origin/main
         anchors.verticalCenter: parent.verticalCenter
-        text: String(clipRow.entry.previewText || "").trim()
+        text: String(clipRow.entry.previewText || "").replace(/\s+/g, " ").trim()
         textFormat: Text.PlainText
         elide: Text.ElideRight
         maximumLineCount: 1
         color: clipboard.host.theme.text
         font.family: clipboard.host.theme.textFontFamily
-        font.letterSpacing: clipboard.host.theme.tracking(clipboard.host.theme.textFontFamily, clipboard.host.theme.px(13))
-        font.pixelSize: clipboard.host.theme.px(13)
-        font.weight: clipRow.selected ? Font.Medium : Font.Normal
+        font.letterSpacing: clipboard.host.theme.tracking(clipboard.host.theme.textFontFamily, clipboard.host.theme.px(14))
+        font.pixelSize: clipboard.host.theme.px(14)
+      }
+      // What Enter does, on the selected row only.
+      KeyHint {
+        id: pasteHint
+        visible: clipRow.selected
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        theme: clipboard.host.theme
+        label: "Paste"
       }
     }
   }

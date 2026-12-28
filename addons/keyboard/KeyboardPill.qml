@@ -45,11 +45,11 @@ Item {
     text: pill.layout.name
     textFormat: Text.PlainText
     elide: Text.ElideRight
-    color: "#ffffff"
+    color: pill.host.theme.text
     font.family: pill.host.theme.textFontFamily
-    font.pixelSize: pill.host.theme.px(13)
+    font.pixelSize: pill.host.theme.size.body
     font.weight: Font.Medium
-    font.letterSpacing: -0.2
+    font.letterSpacing: pill.host.theme.tracking(pill.host.theme.textFontFamily, pill.host.theme.size.body)
   }
 
   // Trailing: a chip per layout; the capsule keeps its place while hidden,
@@ -69,7 +69,7 @@ Item {
       width: pill.chip
       height: parent.height
       radius: height / 2
-      color: "#ffffff"
+      color: pill.host.theme.text
       Behavior on x { MotionAnimation { theme: pill.host.theme; pace: "expressive" } }
     }
 
@@ -85,11 +85,11 @@ Item {
           horizontalAlignment: Text.AlignHCenter
           verticalAlignment: Text.AlignVCenter
           text: modelData.toUpperCase()
-          color: index === pill.layout.index ? "#000000" : Qt.rgba(1, 1, 1, 0.45)
+          color: index === pill.layout.index ? pill.host.theme.background : pill.host.theme.withAlpha(pill.host.theme.text, 0.45)
           Behavior on color { MotionColorAnimation { theme: pill.host.theme } }
           font.family: pill.host.theme.textFontFamily
-          font.letterSpacing: pill.host.theme.tracking(pill.host.theme.textFontFamily, pill.host.theme.px(11))
-          font.pixelSize: pill.host.theme.px(11)
+          font.letterSpacing: pill.host.theme.tracking(pill.host.theme.textFontFamily, pill.host.theme.size.subheadline)
+          font.pixelSize: pill.host.theme.size.subheadline
           font.weight: Font.Bold
         }
       }

@@ -2,7 +2,9 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import ".."
+import "../../components/KeyNames.js" as KeyNames
 
+<<<<<<< HEAD
 // Plugins added with `omarchy plugin add` (every third-party plugin but the
 // bar in use, and not the island's own notifications companion, which setup
 // manages), plus the Omarchy panels worth summoning here (Wi-Fi QR, speed
@@ -22,13 +24,37 @@ Addon {
   tiles: [{ key: "list", title: "插件", component: pluginsTile }]
     .concat(all.filter(function(p) { return p.openable && p.enabled })
       .map(function(p) { return { key: p.id, title: p.name, component: pluginTile } }))
+=======
+// Plugins added with `omarchy plugin add`, as an island view (see PluginList),
+// as a control center zone of tiles for the plugins the user pinned
+// ("pinned", drawn by PluginsZone), and as a control center tile for each
+// (see PluginTile), keyed "plugins.<plugin id>": it stays out of the control
+// grid until added from the add panel (see Controls.isShown), then sits among
+// the controls like any of them. The zone's pins and the grid's tiles are
+// kept apart.
+Addon {
+  id: pluginsAddon
+  views: [{ name: "plugins", width: 520, component: pluginList }]
+  zones: ({ pinned: pinnedZone })
+  tiles: all.map(function(entry) { return { key: entry.id, title: entry.name, component: pluginTile } })
+>>>>>>> origin/main
   Component {
     id: pluginList
     PluginList { addon: pluginsAddon; host: pluginsAddon.host; active: pluginsAddon.host.view === "plugins" }
   }
   Component {
+    id: pinnedZone
+    PluginsZone { addon: pluginsAddon; center: parent.center; zoneSize: parent.zoneSize }
+  }
+  Component {
     id: pluginTile
-    PluginTile { addon: pluginsAddon; center: parent.center; pluginId: String(parent.controlKey).slice(addon.addon.id.length + 1) }
+    PluginTile {
+      center: parent.center
+      addon: pluginsAddon
+      // A stand-in for the moment a reloaded list drops it.
+      entry: pluginsAddon.entryFor(String(parent.controlKey).slice(pluginsAddon.addon.id.length + 1))
+        || ({ id: "", name: "", enabled: false, openable: false })
+    }
   }
   Component {
     id: pluginsTile
@@ -61,13 +87,42 @@ Addon {
       launcher: pluginsAddon.launchers[p.id] || ""
     })
   })
+<<<<<<< HEAD
   // Tile readings, so the count tile says something before the list is ever
   // opened. -1 until the first read lands.
   readonly property int total: loading || listed.length === 0 ? (listed.length ? all.length : -1) : all.length
   readonly property int enabled: all.filter(function(p) { return p.enabled }).length
+=======
+  // What a plugin shows as its icon, as { text, family } (an empty family: the
+  // island's icon font): what its bar widget draws, else the puzzle. Kept apart
+  // from `all`, so an icon that changes doesn't rebuild the tiles.
+  function iconOf(id) {
+    return host.barWidgets.iconOf(id) || { text: "󰐱", family: "" }
+  }
+>>>>>>> origin/main
   function entryFor(id) {
     for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i]
     return null
+  }
+
+  // The plugins pinned to the Plugins zone, in order: the settings hold their
+  // ids. One that's gone stays saved, not shown.
+  readonly property var pinnedIds: String(host.settings.pluginsZonePinned || "").split(",")
+    .filter(function(id) { return id !== "" })
+  readonly property var pinned: pinnedIds.map(entryFor).filter(function(entry) { return !!entry })
+  function savePinned(ids) {
+    host.settings.pluginsZonePinned = ids.join(",")
+  }
+  // Pins `id`, or moves it if pinned already: before the pinned plugin
+  // `beforeId`, or at the end without it.
+  function pin(id, beforeId) {
+    var ids = pinnedIds.filter(function(other) { return other !== id })
+    var at = beforeId ? ids.indexOf(beforeId) : -1
+    ids.splice(at === -1 ? ids.length : at, 0, id)
+    savePinned(ids)
+  }
+  function unpin(id) {
+    savePinned(pinnedIds.filter(function(other) { return other !== id }))
   }
 
   Component.onCompleted: refresh()
@@ -184,13 +239,7 @@ Addon {
       }
     }
   }
-  readonly property var keyNames: ({ SUPER: "Super", SHIFT: "Shift", CTRL: "Ctrl", ALT: "Alt", ESCAPE: "Esc", RETURN: "Enter" })
-  function keyText(keys) {
-    if (!keys) return "None"
-    return keys.split(" + ").map(function(part) {
-      return keyNames[part] || (part.length <= 3 ? part : part.charAt(0) + part.slice(1).toLowerCase())
-    }).join(" + ")
-  }
+  function keyText(keys) { return KeyNames.shortcut(keys) }
 
   Process {
     id: toggleProc
@@ -200,6 +249,13 @@ Addon {
     if (!entry || toggleProc.running || (!enabled && !entry.canDisable)) return
     toggleProc.command = [enabled ? "omarchy-plugin-enable" : "omarchy-plugin-disable", entry.id]
     toggleProc.running = true
+  }
+
+  // What a click on a plugin does (tile, XS pill): opens an enabled one that
+  // opens, else flips whether it's enabled.
+  function activate(entry) {
+    if (entry.openable && entry.enabled) open(entry)
+    else setEnabled(entry, !entry.enabled)
   }
 
   // Close first so the plugin's window, not the island, gets the keyboard.

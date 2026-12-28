@@ -11,8 +11,15 @@ Item {
   property bool above: false
   property bool shown: false
   property var theme: null
+  // Its right edge on the button's (for a button at the window's right
+  // edge, where a centred bubble would run past what's drawn).
+  property bool alignEnd: false
   // Wraps longer text at this width (0: one line, however long).
   property int maxWidth: 0
+  // Whether the pointer is on the button. A MouseArea's containsMouse goes
+  // stale beside this tooltip's HoverHandler, so a button that shows its
+  // hover should follow this instead.
+  readonly property bool hovered: hover.hovered
   readonly property Item overlay: tip.Window.contentItem
   anchors.fill: parent
   // Above the button's own MouseArea, which would otherwise take the hover;
@@ -40,21 +47,21 @@ Item {
     visible: opacity > 0.01
     enabled: false
     opacity: tip.shown ? 1 : 0
-    Behavior on opacity { MotionAnimation { theme: tip.theme; pace: tip.shown ? "fade" : "exit"; curve: "fade" } }
+    Behavior on opacity { id: opacityMotion; MotionAnimation { theme: tip.theme; pace: towards(opacityMotion.targetValue, tip.shown ? "fade" : "exit"); curve: "fade" } }
     scale: tip.shown ? 1 : 0.97
     transformOrigin: tip.above ? Item.Bottom : Item.Top
-    Behavior on scale { MotionAnimation { theme: tip.theme; pace: tip.shown ? "quick" : "exit" } }
+    Behavior on scale { id: scaleMotion; MotionAnimation { theme: tip.theme; pace: towards(scaleMotion.targetValue, tip.shown ? "quick" : "exit") } }
     width: label.width + 16
     height: label.height + 8
     radius: 6
-    color: "#2c2c2e"
+    color: tip.theme.isLiquidGlass ? tip.theme.popoverSurface : tip.theme.well
     border.width: 1
-    border.color: Qt.rgba(1, 1, 1, 0.1)
+    border.color: tip.theme.hairline
     // Centered on the button, kept on screen.
     function place() {
       if (!tip.overlay) return
-      var p = tip.mapToItem(tip.overlay, tip.width / 2, tip.above ? 0 : tip.height)
-      x = Math.max(4, Math.min(tip.overlay.width - width - 4, p.x - width / 2))
+      var p = tip.mapToItem(tip.overlay, tip.alignEnd ? tip.width : tip.width / 2, tip.above ? 0 : tip.height)
+      x = Math.max(4, Math.min(tip.overlay.width - width - 4, tip.alignEnd ? p.x - width : p.x - width / 2))
       y = tip.above ? p.y - height - 6 : p.y + 6
     }
     Text {
@@ -63,10 +70,10 @@ Item {
       text: tip.text
       width: tip.maxWidth > 0 ? Math.min(implicitWidth, tip.maxWidth) : implicitWidth
       wrapMode: tip.maxWidth > 0 ? Text.WrapAtWordBoundaryOrAnywhere : Text.NoWrap
-      color: "#f2f2f7"
+      color: tip.theme.text
       font.family: tip.theme.textFontFamily
-      font.letterSpacing: tip.theme.tracking(tip.theme.textFontFamily, tip.theme.px(12))
-      font.pixelSize: tip.theme.px(12)
+      font.letterSpacing: tip.theme.tracking(tip.theme.textFontFamily, tip.theme.size.callout)
+      font.pixelSize: tip.theme.size.callout
     }
   }
 }

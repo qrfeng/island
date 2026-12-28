@@ -1,20 +1,26 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Shapes
 import "../../components"
-import "../../views/settings/controls"
 
-// The System Stats pane: cards for the CPU, memory, GPU and storage, then
-// the processes. Colours carry Apple's meanings (usage
-// blue, pressure green to red); text and surfaces follow the theme.
+// The System Stats pane: the cards (StatsCards) for the CPU, memory, GPU and
+// storage, then the processes. In a control center zone (`inZone`, see
+// Addon.qml) the cards are stacked one to a row and the table, too tall for a
+// column, is left out. A zone sized XSmall or Small (`zoneSize`) shows the
+// glance (StatsGlance) instead of any of it.
 ColumnLayout {
   id: page
   required property var view
   required property var stats
   property bool shown: false
-  spacing: 20
+  property bool inZone: false
+  property string zoneSize: "normal"
+  // What the zone was given (AddonZone: 58 in XSmall, a constant).
+  property real zoneRoom: 58
+  readonly property bool compact: zoneSize !== "normal"
+  spacing: page.view.groupSpacing
 
+<<<<<<< HEAD
   readonly property var latest: stats.latest
   readonly property var cpu: latest ? latest.cpu : null
   readonly property var memory: latest ? latest.memory : null
@@ -106,11 +112,22 @@ ColumnLayout {
         font.pixelSize: page.view.detailCaptionFontSize
       }
     }
+=======
+  StatsGlance {
+    visible: page.compact
+    Layout.fillWidth: true
+    view: page.view
+    readings: cards
+    zoneSize: page.zoneSize
+    xsHeight: page.zoneRoom
+>>>>>>> origin/main
   }
 
-  // The groups, 20 apart down and 10 across, as the other panes' groups.
-  ColumnLayout {
+  // Until the first reading, the cards show their spinner; then the processes.
+  StatsCards {
+    id: cards
     Layout.fillWidth: true
+<<<<<<< HEAD
     spacing: 20
     // Takes back the spacing after the collapsed spinner while it fades.
     Layout.topMargin: loading.visible ? -page.spacing : 0
@@ -312,18 +329,30 @@ ColumnLayout {
       }
     }
     }
+=======
+    visible: !page.compact
+    view: page.view
+    stats: page.stats
+    shown: page.shown
+    stacked: page.inZone
+>>>>>>> origin/main
   }
 
   // Processes, in a box like the others: its title and search above, then
   // the table, each of your rows with its own ⓧ to quit it ----------------
   Section {
     Layout.fillWidth: true
-    visible: page.ready
-    opacity: page.ready ? 1 : 0
+    visible: cards.ready && !page.inZone && !page.compact
+    opacity: cards.ready ? 1 : 0
     Behavior on opacity { MotionAnimation { theme: page.view.host.theme; pace: "fade"; curve: "fade" } }
     view: page.view
+<<<<<<< HEAD
     title: "进程"
     count: page.ready ? String(table.total) : ""
+=======
+    title: "Processes"
+    count: cards.ready ? String(table.total) : ""
+>>>>>>> origin/main
     accessory: [
       // Search, filtering as you type; inset as the Settings text fields,
       // with their focus ring.
@@ -362,9 +391,9 @@ ColumnLayout {
           text: "筛选进程"
           color: page.view.textMuted
           font.family: page.view.host.theme.textFontFamily
-          font.letterSpacing: page.view.host.theme.tracking(page.view.host.theme.textFontFamily, page.view.host.theme.px(13))
+          font.letterSpacing: page.view.host.theme.tracking(page.view.host.theme.textFontFamily, page.view.host.theme.size.body)
           font.features: { "tnum": 1 }
-          font.pixelSize: page.view.host.theme.px(13)
+          font.pixelSize: page.view.host.theme.size.body
         }
         TextInput {
           id: filter
@@ -376,9 +405,9 @@ ColumnLayout {
           clip: true
           color: page.view.text
           font.family: page.view.host.theme.textFontFamily
-          font.letterSpacing: page.view.host.theme.tracking(page.view.host.theme.textFontFamily, page.view.host.theme.px(13))
+          font.letterSpacing: page.view.host.theme.tracking(page.view.host.theme.textFontFamily, page.view.host.theme.size.body)
           font.features: { "tnum": 1 }
-          font.pixelSize: page.view.host.theme.px(13)
+          font.pixelSize: page.view.host.theme.size.body
           Keys.onEscapePressed: function(event) {
             if (text !== "") { text = ""; event.accepted = true }
             else event.accepted = false
@@ -408,7 +437,7 @@ ColumnLayout {
           Layout.preferredHeight: implicitHeight
           view: page.view
           stats: page.stats
-          format: page
+          format: cards
           query: filter.text
           onQuitRequested: function(row) { sheet.ask(row) }
         }

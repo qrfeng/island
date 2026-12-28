@@ -48,11 +48,13 @@ Item {
   // Controls that stay out of the layout until added from the gallery, even
   // for settings saved before they existed.
   readonly property var optIn: ({ microphoneMute: "microphoneMuteControl", awake: "stayAwakeControl", screensaver: "screensaverControl", screenshot: "screenshotControl", screenrecord: "screenRecordControl", dictate: "dictateControl", reminder: "reminderControl" })
-  readonly property string pluginTilePrefix: "plugins."
-  function isPluginTile(key) { return String(key).indexOf(pluginTilePrefix) === 0 }
+  // Plugins' tiles (see addons/plugins) likewise, each listed in
+  // controlCenterPlugins once added.
+  function isPluginTile(key) { return String(key).indexOf("plugins.") === 0 }
+  function pluginTileAdded(key) { return String(settings.controlCenterPlugins || "").split(",").indexOf(key) !== -1 }
   function isShown(key) {
     if (optIn[key] && !settings[optIn[key]]) return false
-    if (isPluginTile(key) && String(settings.controlCenterPlugins || "").split(",").indexOf(key) === -1) return false
+    if (isPluginTile(key) && !pluginTileAdded(key)) return false
     return String(settings.controlCenterHidden || "").split(",").indexOf(key) === -1
   }
   function setShown(key, shown) {
@@ -96,6 +98,10 @@ Item {
     for (var i = 0; i < nets.length; i++) if (nets[i] && nets[i].connected) return nets[i]
     return null
   }
+  // Ethernet takes the tile only while Wi-Fi is on no network (as in the
+  // capsules). With the Wi-Fi radio off the Wi-Fi tile stays: its badge is
+  // the only switch to turn Wi-Fi back on.
+  readonly property bool wiredActive: !!(wiredDevice && wiredDevice.connected) && !wifiNetwork && (!wifiDevice || Networking.wifiEnabled)
 
   // --- Audio ---
   readonly property var sink: Pipewire.defaultAudioSink
@@ -179,9 +185,20 @@ Item {
     var tile = host.addons.tileFor(key)
     return tile ? !!tile.wide : key === "sound" || key === "microphone" || key === "display"
   }
+  // The slider cards that can stand upright (saved as CSV in the settings).
+  function canBeVertical(key) { return key === "sound" || key === "microphone" || key === "display" }
+  function isVertical(key) {
+    return canBeVertical(key) && String(settings.controlCenterVertical || "").split(",").indexOf(key) !== -1
+  }
+  function setVertical(key, on) {
+    if (!canBeVertical(key)) return
+    var keys = String(settings.controlCenterVertical || "").split(",").filter(function(item) { return item !== "" && item !== key })
+    if (on) keys.push(key)
+    settings.controlCenterVertical = keys.join(",")
+  }
   function controlIcon(key) {
     if (key === "microphoneMute") return microphoneMuted ? "󰍭" : "󰍬"
-    if (key === "wifi") return wifiDevice ? (Networking.wifiEnabled ? "\uf1eb" : "󰖪") : "󰌗"
+    if (key === "wifi") return wiredActive ? "󰈀" : wifiDevice ? (Networking.wifiEnabled ? "\uf1eb" : "󰖪") : "󰌗"
     if (key === "bluetooth") return btAdapter && btAdapter.enabled ? "󰂯" : "󰂲"
     if (key === "focus") return "󰍶"
     if (key === "game") return "󰊗"
@@ -195,12 +212,16 @@ Item {
     if (key === "keyboard") return "󰌌"
     return "󰖔"
   }
-  function controlTitle(key) { return key === "wifi" ? (wifiDevice ? "Wi-Fi" : "有线网络") : title(key) }
+  // `narrow`: for a tile in a narrow column, where the longest name is cut off.
+  function controlTitle(key, narrow) {
+    if (narrow && key === "screenrecord") return "录制中"
+    return key === "wifi" ? (wifiDevice && !wiredActive ? "Wi-Fi" : "以太网") : title(key)
+  }
   function controlSubtitle(key) {
     if (key === "microphoneMute") return microphoneMuted ? "已静音" : "未静音"
-    if (key === "wifi") return wifiDevice
+    if (key === "wifi") return wiredActive ? "已连接" : wifiDevice
       ? (!Networking.wifiEnabled ? "已关闭" : wifiNetwork ? wifiNetwork.name : "未连接")
-      : (wiredDevice && wiredDevice.connected ? "已连接" : "未连接")
+      : "未连接"
     if (key === "bluetooth") return !btAdapter ? "不可用" : !btAdapter.enabled ? "已关闭" : btConnected ? String(btConnected.name || "已连接") : "已开启"
     if (key === "focus") return dnd ? "已开启" : "已关闭"
     if (key === "game") return gameMode ? "已开启" : "已关闭"
@@ -216,7 +237,7 @@ Item {
   }
   function controlChecked(key) {
     if (key === "microphoneMute") return microphoneMuted
-    if (key === "wifi") return wifiDevice ? Networking.wifiEnabled : !!(wiredDevice && wiredDevice.connected)
+    if (key === "wifi") return wiredActive || (!!wifiDevice && Networking.wifiEnabled)
     if (key === "bluetooth") return !!(btAdapter && btAdapter.enabled)
     if (key === "focus") return dnd
     if (key === "game") return gameMode
@@ -231,7 +252,7 @@ Item {
   }
   function controlAvailable(key) {
     if (key === "microphoneMute") return microphoneReady
-    if (key === "wifi") return wifiDevice ? Networking.wifiHardwareEnabled !== false : !!wiredDevice
+    if (key === "wifi") return wiredActive || (wifiDevice ? Networking.wifiHardwareEnabled !== false : !!wiredDevice)
     if (key === "bluetooth") return !!btAdapter
     if (key === "focus") return !!notifications
     return true

@@ -8,13 +8,27 @@ import "../../views/settings/controls"
 // monitor's scale cards, brightness (when it has one), resolution,
 // refresh rate, rotation and the text size everywhere, then colour (HDR,
 // profile, 10-bit). Edits stay pending until Apply (see DisplaysAddon),
-// except brightness and text size, set at once.
+// except brightness and text size, set at once. A zone sized XSmall or Small
+// (`zoneSize`) shows the glance (DisplaysGlance) instead of any of it.
 ColumnLayout {
   id: page
   required property var view
   required property var displays
   property bool shown: false
-  spacing: 20
+  property string zoneSize: "normal"
+  // What the zone was given (AddonZone: 58 in XSmall, a constant).
+  property real zoneRoom: 58
+  readonly property bool compact: zoneSize !== "normal"
+  spacing: page.view.groupSpacing
+
+  DisplaysGlance {
+    visible: page.compact
+    Layout.fillWidth: true
+    view: page.view
+    displays: page.displays
+    zoneSize: page.zoneSize
+    xsHeight: page.zoneRoom
+  }
 
   readonly property var entry: displays.selectedEntry
   readonly property bool on: !!entry && !entry.disabled
@@ -58,10 +72,15 @@ ColumnLayout {
   readonly property var textNames: ({ 9: "Smallest", 10: "Smaller", 11: "Small", 12: "Default", 14: "Large", 16: "Larger", 20: "Largest" })
 
   Text {
-    visible: page.displays.loaded && page.displays.draft.length === 0
+    visible: !page.compact && page.displays.loaded && page.displays.draft.length === 0
     Layout.fillWidth: true
+<<<<<<< HEAD
     Layout.leftMargin: 14
     text: "未发现显示器。"
+=======
+    Layout.leftMargin: 4
+    text: "No displays found."
+>>>>>>> origin/main
     color: page.view.textMuted
     font.family: page.view.host.theme.textFontFamily
     font.letterSpacing: page.view.host.theme.tracking(page.view.host.theme.textFontFamily, page.view.detailFontSize)
@@ -70,7 +89,7 @@ ColumnLayout {
 
   // ---------- The monitors, arranged in place ----------
   DisplayHero {
-    visible: page.displays.draft.length > 0
+    visible: !page.compact && page.displays.draft.length > 0
     Layout.fillWidth: true
     view: page.view
     displays: page.displays
@@ -78,7 +97,7 @@ ColumnLayout {
   // ---------- Whether the picked monitor is on ----------
   SettingsGroup {
     view: page.view
-    visible: !!page.entry && page.displays.draft.length >= 2
+    visible: !page.compact && !!page.entry && page.displays.draft.length >= 2
     SettingsRow {
       view: page.view
       label: "用作"
@@ -98,8 +117,13 @@ ColumnLayout {
   // one that's off.
   SettingsGroup {
     view: page.view
+<<<<<<< HEAD
     visible: page.displays.draft.length > 0
     title: "显示器"
+=======
+    visible: !page.compact && page.displays.draft.length > 0
+    title: "Display"
+>>>>>>> origin/main
     ScaleCards {
       visible: page.on
       Layout.fillWidth: true
@@ -110,6 +134,7 @@ ColumnLayout {
     Rectangle {
       visible: page.on
       Layout.fillWidth: true
+      Layout.leftMargin: 12
       Layout.preferredHeight: 1
       color: page.view.divider
     }
@@ -201,8 +226,13 @@ ColumnLayout {
   // ---------- Its colour: HDR, the profile, 10-bit ----------
   SettingsGroup {
     view: page.view
+<<<<<<< HEAD
     visible: page.on
     title: "色彩"
+=======
+    visible: !page.compact && page.on
+    title: "Color"
+>>>>>>> origin/main
     footer: page.hdr ? "HDR is experimental in Hyprland, and Night Shift is off while it's on. SDR brightness and saturation set how everything that isn't HDR looks." : ""
     SettingsRow {
       view: page.view
@@ -274,7 +304,7 @@ ColumnLayout {
   // ---------- Revert, Apply: only while there's something to apply ----------
   RowLayout {
     Layout.fillWidth: true
-    visible: page.displays.dirty
+    visible: !page.compact && page.displays.dirty
     spacing: 8
     Item { Layout.fillWidth: true }
     SettingsButton {

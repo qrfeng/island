@@ -16,6 +16,9 @@ Item {
   required property string viewName
   // Island width while open; 0 sizes it to the view's implicit width.
   property int fixedWidth: 0
+  // Its height's own changes, while it's open (a box growing in it): the
+  // island follows without swinging past (see Island's heightSpring).
+  property bool calm: false
   // Space between the island's edge and the view, on every side.
   property int padding: 16
   property int maxHeight: 100000
@@ -23,6 +26,7 @@ Item {
   property int cornerRadius: 0
   // Whether the island takes the keyboard while this is open.
   property bool wantsKeyboard: true
+<<<<<<< HEAD
   // Whether this surface's view has been built yet. Views are made on demand —
   // at their first open, or when the idle pass in views/Views.qml gets to them
   // — and then kept, so no open pays for creation twice.
@@ -31,6 +35,11 @@ Item {
   // pass in which it opens, so pulling the Loader into existence here means the
   // open animation never aims at a surface that has no size yet.
   readonly property bool buildNow: built || active
+=======
+  // Whether a click outside the island closes this (off, the rest of the
+  // screen stays usable while it's open).
+  property bool closesOnOutsideClick: true
+>>>>>>> origin/main
 
   default property alias content: holder.data
   readonly property Item view: holder.children.length ? holder.children[0] : null
@@ -41,6 +50,7 @@ Item {
   readonly property real islandWidth: fixedWidth > 0 ? fixedWidth : implicitWidth + 2 * padding
   readonly property real islandHeight: Math.min(implicitHeight + 2 * padding, maxHeight)
 
+<<<<<<< HEAD
   // The island's width animates while it opens and closes. Anchoring left+right
   // here made every surface track that animation frame by frame, and since QML
   // polishes hidden items too, one open re-laid out all thirteen views (what
@@ -50,7 +60,16 @@ Item {
   anchors.top: parent ? parent.top : undefined
   anchors.margins: padding
   width: Math.max(0, islandWidth - 2 * padding)
+=======
+  anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
+  anchors.top: parent ? parent.top : undefined
+  anchors.topMargin: padding
+>>>>>>> origin/main
   implicitWidth: view ? view.implicitWidth : 0
+  // Its final width from the first frame, centred in the island and cropped
+  // by it while it morphs, so the view lays out once, not on every frame of
+  // the spring. A view with no set width follows the island instead.
+  width: fixedWidth > 0 ? fixedWidth - 2 * padding : parent ? parent.width - 2 * padding : 0
   implicitHeight: view ? view.implicitHeight : 0
   // Never taller than the island can be: a view that wants more has to scroll.
   height: Math.min(implicitHeight, maxHeight - 2 * padding)
@@ -59,7 +78,7 @@ Item {
   visible: active || opacity > 0.01
   enabled: active
   opacity: revealed ? 1 : 0
-  Behavior on opacity { MotionAnimation { theme: surface.host.theme; pace: surface.revealed ? "standard" : "exit"; curve: "fade" } }
+  Behavior on opacity { id: opacityMotion; MotionAnimation { theme: surface.host.theme; pace: towards(opacityMotion.targetValue, surface.revealed ? "standard" : "exit"); curve: "fade" } }
 
   // Lets the island know this view exists (for its open/closed logic).
   Component.onCompleted: host.registerSurface(viewName)
@@ -72,12 +91,21 @@ Item {
   readonly property real grown: parent && islandHeight > 0
     ? Math.max(0, Math.min(1, parent.height / islandHeight)) : 0
 
+  // Going straight from one view to another, the old one recedes as it fades
+  // and the new one settles into place.
+  // Arriving at a smaller view than the last is a way back, so it's quicker.
+  // Decided on becoming active, before the reveal starts these animations.
+  property string arrivePace: "morph"
+  onActiveChanged: if (active) arrivePace = parent && parent.height > islandHeight + 1 ? "standard" : "morph"
+  property real settle: revealed ? 1 : 0.96
+  Behavior on settle { id: settleMotion; MotionAnimation { theme: surface.host.theme; pace: towards(settleMotion.targetValue, surface.revealed ? surface.arrivePace : "exit"); curve: towards(settleMotion.targetValue, surface.revealed ? "morph" : "fade") } }
+
   Item {
     id: holder
     anchors.fill: parent
     // Transform the content without disturbing the panel's measured size.
     transformOrigin: Item.Top
-    scale: 0.985 + 0.015 * surface.grown
+    scale: (0.985 + 0.015 * surface.grown) * (surface.host.switchingSurface ? surface.settle : 1)
     transform: Translate { y: -6 * (1 - surface.grown) }
   }
 }

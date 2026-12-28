@@ -66,13 +66,14 @@ Rectangle {
             id: lift
             anchors.fill: parent
             scale: pick.pressed ? 0.97 : pick.containsMouse && !screen.picked ? 1.035 : 1
-            Behavior on scale { MotionAnimation { theme: hero.theme; pace: pick.pressed ? "press" : "standard" } }
+            Behavior on scale { id: scaleMotion; MotionAnimation { theme: hero.theme; pace: towards(scaleMotion.targetValue, pick.pressed ? "press" : "standard") } }
             DisplayScreen {
               id: bezel
               anchors.centerIn: parent
               width: Math.min(parent.width, parent.height * screen.ratio) * screen.size
               height: width / screen.ratio
               view: hero.view
+              wallpaper: hero.displays.wallpaper
               radius: hero.single ? 10 : 7
               bezel: hero.single ? 6 : 3
               sourceWidth: hero.single ? 600 : 360
@@ -107,7 +108,7 @@ Rectangle {
                   text: "Aa"
                   color: hero.view.text
                   font.family: hero.theme.textFontFamily
-                  font.pixelSize: hero.theme.px(14)
+                  font.pixelSize: hero.theme.size.body
                   font.weight: Font.Bold
                 }
               }

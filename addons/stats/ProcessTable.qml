@@ -216,6 +216,8 @@ Item {
     width: parent.width
     clip: true
     boundsBehavior: Flickable.StopAtBounds
+    // Not while the Settings page scrolls past it: the wheel stays there.
+    interactive: table.view.pageScrolling !== true
     model: slots
     delegate: Item {
       id: row
@@ -311,9 +313,9 @@ Item {
                   Text {
                     anchors.centerIn: parent
                     text: row.modelData.name.charAt(0).toUpperCase()
-                    color: "#ffffff"
+                    color: table.view.host.theme.text
                     font.family: table.view.host.theme.textFontFamily
-                    font.pixelSize: table.view.host.theme.px(10)
+                    font.pixelSize: table.view.host.theme.size.footnote
                     font.weight: Font.Bold
                   }
                 }
@@ -343,7 +345,7 @@ Item {
             // Quit Process, at the end of the name.
             Rectangle {
               scale: quitMouse.pressed ? 0.9 : 1
-              Behavior on scale { MotionAnimation { theme: table.view.host.theme; pace: quitMouse.pressed ? "press" : "standard" } }
+              Behavior on scale { id: scaleMotion; MotionAnimation { theme: table.view.host.theme; pace: towards(scaleMotion.targetValue, quitMouse.pressed ? "press" : "standard") } }
               visible: cellItem.isName && row.showQuit
               anchors.right: parent.right
               anchors.rightMargin: 4
@@ -400,8 +402,8 @@ Item {
               text: cellItem.isName ? "" : table.cell(row.modelData, cellItem.modelData.key)
               color: row.selected ? row.ink : cellItem.isCpu ? table.cpuColor(cpu) : table.view.text
               font.family: table.view.host.theme.textFontFamily
-              font.letterSpacing: table.view.host.theme.tracking(table.view.host.theme.textFontFamily, table.view.host.theme.px(12))
-              font.pixelSize: table.view.host.theme.px(12)
+              font.letterSpacing: table.view.host.theme.tracking(table.view.host.theme.textFontFamily, table.view.host.theme.size.callout)
+              font.pixelSize: table.view.host.theme.size.callout
               font.weight: cellItem.isCpu && cpu >= 10 ? Font.Bold : Font.Normal
               font.features: { "tnum": 1 }
             }
@@ -417,8 +419,8 @@ Item {
     text: table.stats.latest ? "暂无进程" : "加载中…"
     color: table.view.textMuted
     font.family: table.view.host.theme.textFontFamily
-    font.letterSpacing: table.view.host.theme.tracking(table.view.host.theme.textFontFamily, table.view.host.theme.px(13))
+    font.letterSpacing: table.view.host.theme.tracking(table.view.host.theme.textFontFamily, table.view.host.theme.size.body)
     font.features: { "tnum": 1 }
-    font.pixelSize: table.view.host.theme.px(13)
+    font.pixelSize: table.view.host.theme.size.body
   }
 }
