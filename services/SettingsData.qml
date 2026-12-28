@@ -42,6 +42,11 @@ JsonAdapter {
   property int topGap: 8
   // Windows start under the resting island (the reserve window in Island.qml).
   property bool reserveSpace: false
+  // GitHub update check and its one-click update. Off pins the plugin to
+  // what is in the folder; update by hand with `omarchy plugin update`.
+  property bool autoUpdate: true
+  // Before Ask AI was an addon; carried over and cleared (see Addons.qml).
+  property string askAi: ""
   property bool downloads: true
   property bool clipboard: true
   property bool screenRecordingActivity: true

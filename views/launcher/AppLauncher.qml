@@ -125,7 +125,7 @@ ListPicker {
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
         theme: launcher.host.theme
-        label: "Open"
+        label: "打开"
       }
       // An addon's row: its label and detail, muted, on one line
       // ("Ask Claude" and the question).

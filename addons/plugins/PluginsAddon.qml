@@ -4,13 +4,13 @@ import Quickshell.Io
 import ".."
 import "../../components/KeyNames.js" as KeyNames
 
-<<<<<<< HEAD
-// Plugins added with `omarchy plugin add` (every third-party plugin but the
-// bar in use, and not the island's own notifications companion, which setup
-// manages), plus the Omarchy panels worth summoning here (Wi-Fi QR, speed
-// test, reminders, image picker — see `wanted`). An island view (PluginList)
-// and, per openable plugin, a control center tile (PluginTile); one count
-// tile (PluginsTile) opens the list itself.
+// Plugins added with `omarchy plugin add`, as an island view (see PluginList),
+// as a control center zone of tiles for the plugins the user pinned
+// ("pinned", drawn by PluginsZone), and as a control center tile for each
+// (see PluginTile), keyed "plugins.<plugin id>": it stays out of the control
+// grid until added from the add panel (see Controls.isShown), then sits among
+// the controls like any of them. The zone's pins and the grid's tiles are
+// kept apart. One count tile (PluginsTile) opens the list itself.
 //
 // Enter opens an enabled panel, overlay, or menu plugin through the shell, or
 // a bar widget Island hosts (see services/BarWidgetHost). A plugin with no
@@ -21,23 +21,9 @@ import "../../components/KeyNames.js" as KeyNames
 Addon {
   id: pluginsAddon
   views: [{ name: "plugins", width: 520, component: pluginList }]
-  tiles: [{ key: "list", title: "插件", component: pluginsTile }]
-    .concat(all.filter(function(p) { return p.openable && p.enabled })
-      .map(function(p) { return { key: p.id, title: p.name, component: pluginTile } }))
-=======
-// Plugins added with `omarchy plugin add`, as an island view (see PluginList),
-// as a control center zone of tiles for the plugins the user pinned
-// ("pinned", drawn by PluginsZone), and as a control center tile for each
-// (see PluginTile), keyed "plugins.<plugin id>": it stays out of the control
-// grid until added from the add panel (see Controls.isShown), then sits among
-// the controls like any of them. The zone's pins and the grid's tiles are
-// kept apart.
-Addon {
-  id: pluginsAddon
-  views: [{ name: "plugins", width: 520, component: pluginList }]
   zones: ({ pinned: pinnedZone })
-  tiles: all.map(function(entry) { return { key: entry.id, title: entry.name, component: pluginTile } })
->>>>>>> origin/main
+  tiles: [{ key: "list", title: "插件", component: pluginsTile }]
+    .concat(all.map(function(entry) { return { key: entry.id, title: entry.name, component: pluginTile } }))
   Component {
     id: pluginList
     PluginList { addon: pluginsAddon; host: pluginsAddon.host; active: pluginsAddon.host.view === "plugins" }
@@ -87,19 +73,16 @@ Addon {
       launcher: pluginsAddon.launchers[p.id] || ""
     })
   })
-<<<<<<< HEAD
   // Tile readings, so the count tile says something before the list is ever
   // opened. -1 until the first read lands.
   readonly property int total: loading || listed.length === 0 ? (listed.length ? all.length : -1) : all.length
   readonly property int enabled: all.filter(function(p) { return p.enabled }).length
-=======
   // What a plugin shows as its icon, as { text, family } (an empty family: the
   // island's icon font): what its bar widget draws, else the puzzle. Kept apart
   // from `all`, so an icon that changes doesn't rebuild the tiles.
   function iconOf(id) {
     return host.barWidgets.iconOf(id) || { text: "󰐱", family: "" }
   }
->>>>>>> origin/main
   function entryFor(id) {
     for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i]
     return null

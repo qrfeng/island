@@ -67,13 +67,8 @@ Item {
   function pillClicked() {
     if (status === "menu-invalid") menuEditor.running = true
     else if (failure !== "") {
-<<<<<<< HEAD
       failureBanner({ summary: "island 设置失败·点击重试", body: failure.charAt(0).toUpperCase() + failure.slice(1),
-        glyph: "󰀦", timestamp: Date.now(), islandSetupRetry: true })
-=======
-      failureBanner({ summary: "Island Setup Failed · Click to Retry", body: failure.charAt(0).toUpperCase() + failure.slice(1),
         glyph: "󰀦", timestamp: Date.now(), islandSetupRetry: true, islandFailure: true })
->>>>>>> origin/main
     }
     else install()
   }

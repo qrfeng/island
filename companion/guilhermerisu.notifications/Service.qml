@@ -87,39 +87,10 @@ Item {
     fallbackDelay.restart()
   }
   Timer {
-<<<<<<< HEAD
-    id: islandFeedWrite
-    interval: 30
-    onTriggered: {
-      var active = []
-      for (var i = 0; i < popupModel.count; i++) {
-        var row = popupModel.get(i)
-        if (!row || row.originalId < 0) continue
-        active.push({
-          originalId: row.originalId,
-          timestamp: row.timestamp,
-          app: row.app,
-          appIcon: row.appIcon,
-          image: row.image,
-          glyph: row.glyph,
-          summary: row.summary,
-          body: row.body,
-          urgency: row.urgency,
-          // The island needs this to know a toast is actionable: its pill shows
-          // "点击可用 AI 诊断" and a click must run the argv, not just swallow
-          // the banner. Without the role in the snapshot the island can only
-          // ever dismiss.
-          execArgv: row.execArgv
-        })
-      }
-      islandFeedFile.setText(JSON.stringify({ version: 1, active: active }) + "\n")
-    }
-=======
     id: fallbackDelay
     property string why: ""
     interval: 250
     onTriggered: service.useFallback(why)
->>>>>>> origin/main
   }
   Connections {
     target: service.fallback

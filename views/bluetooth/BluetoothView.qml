@@ -227,15 +227,9 @@ ColumnLayout {
       Layout.preferredWidth: 28
       Layout.preferredHeight: 28
       radius: height / 2
-<<<<<<< HEAD
-      color: backMouse.containsMouse ? bt.well : bt.card
-      Tooltip { theme: bt.host.theme; text: "控制中心" }
-      Text { anchors.centerIn: parent; text: "󰅁"; color: bt.text; font.family: bt.iconFont; font.pixelSize: bt.host.theme.px(17) }
-=======
       color: backMouse.containsMouse ? bt.tile : bt.card
-      Tooltip { theme: bt.host.theme; text: "Control Center" }
+      Tooltip { theme: bt.host.theme; text: "控制中心" }
       Text { anchors.centerIn: parent; text: "󰅁"; color: bt.text; font.family: bt.iconFont; font.pixelSize: bt.host.theme.px(14) }
->>>>>>> origin/main
       MouseArea { id: backMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: bt.host.view = "controls" }
     }
     Text {
@@ -255,8 +249,8 @@ ColumnLayout {
     Layout.fillWidth: true
     host: bt.host
     glyph: !bt.adapter || !bt.powered ? "󰂲" : "󰂯"
-    text: !bt.adapter ? "No Bluetooth adapter" : !bt.powered ? "Bluetooth is off" : "Looking for devices…"
-    detail: bt.adapter ? "" : "Plug in a Bluetooth adapter to pair devices."
+    text: !bt.adapter ? "无蓝牙适配器" : !bt.powered ? "蓝牙已关闭" : "正在搜索设备…"
+    detail: bt.adapter ? "" : "插入蓝牙适配器以配对设备。"
   }
 
   // The card: the devices, then Bluetooth Settings, as the Wi-Fi view's.
@@ -276,17 +270,6 @@ ColumnLayout {
       anchors.margins: 6
       spacing: 0
 
-<<<<<<< HEAD
-      EmptyState {
-        visible: !bt.displayRows.length
-        Layout.fillWidth: true
-        host: bt.host
-        glyph: !bt.adapter || !bt.powered ? "󰂲" : "󰂯"
-        text: !bt.adapter ? "无蓝牙适配器" : !bt.powered ? "蓝牙已关闭" : "正在搜索设备…"
-      }
-
-=======
->>>>>>> origin/main
       ListView {
         id: list
         OverlayScrollbar { flickable: list; parent: list; theme: bt.host.theme }
@@ -528,15 +511,9 @@ ColumnLayout {
                 Behavior on opacity { id: opacityMotion; MotionAnimation { theme: bt.host.theme; pace: towards(opacityMotion.targetValue, forgetButton.shown ? "fade" : "exit"); curve: towards(opacityMotion.targetValue, forgetButton.shown ? "fade" : "exit") } }
                 anchors.verticalCenter: parent.verticalCenter
                 width: 26; height: 26; radius: 13
-<<<<<<< HEAD
-                color: forgetMouse.containsMouse ? bt.wellHover : "transparent"
-                Tooltip { theme: bt.host.theme; text: "移除设备" }
-                Text {
-=======
                 color: forgetTip.hovered ? bt.wellHover : "transparent"
-                Tooltip { id: forgetTip; theme: bt.host.theme; text: "Forget This Device" }
+                Tooltip { id: forgetTip; theme: bt.host.theme; text: "移除设备" }
                 Cross {
->>>>>>> origin/main
                   anchors.centerIn: parent
                   color: forgetTip.hovered ? bt.text : bt.textMuted
                   pixelSize: bt.host.theme.px(15)

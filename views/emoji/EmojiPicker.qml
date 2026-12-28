@@ -52,7 +52,7 @@ ListPicker {
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
         theme: emojis.host.theme
-        label: "Paste"
+        label: "粘贴"
       }
     }
   }

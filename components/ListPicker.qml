@@ -31,9 +31,10 @@ Item {
   // Lets a view show the pane only for some items (e.g. just images).
   property bool sideVisible: true
   readonly property bool showSide: !!side && sideVisible
-<<<<<<< HEAD
   property string placeholder: "搜索"
   property string emptyText: "无匹配结果"
+  // Its search takes pictures pasted in (see SearchField).
+  property bool takesImages: false
   // One dim line in the search row's right edge, for the keys this view also
   // answers (Delete, Shift+Enter, ...). Empty by default, so every other
   // picker looks exactly as it did.
@@ -57,12 +58,6 @@ Item {
     if (!tabsShown) return
     tabChosen((tabIndex + delta + tabs.length) % tabs.length)
   }
-=======
-  property string placeholder: "Search"
-  // Its search takes pictures pasted in (see SearchField).
-  property bool takesImages: false
-  property string emptyText: "Nothing matches"
->>>>>>> origin/main
   property int rowHeight: 50
   // Between a list row's edges and what it draws.
   property int rowPadding: 12
@@ -97,17 +92,13 @@ Item {
   // (e.g. Delete to remove an entry, Shift+Enter for a second action).
   signal keyFilter(var event)
 
-<<<<<<< HEAD
-  implicitHeight: search.height + (tabsShown ? 8 + tabsStrip.height + 10 : 0) + 10 + list.height
-=======
   // The selection ring reaches past a grid's outer cells, so the grid is
   // padded to keep it from being clipped.
   readonly property real ringGap: 2
   readonly property real ringWidth: 2
   readonly property int gridPad: grid ? Math.max(0, Math.ceil(ringGap + ringWidth - cellGap / 2)) : 0
 
-  implicitHeight: search.height + 8 + list.height + (footer ? footerBar.height : 0)
->>>>>>> origin/main
+  implicitHeight: search.height + (tabsShown ? 8 + tabsStrip.height + 10 : 0) + 10 + list.height + (footer ? footerBar.height : 0)
 
   onActiveChanged: {
     if (!active) return
@@ -201,7 +192,6 @@ Item {
     }
   }
 
-<<<<<<< HEAD
   // Inside the field, not beside it, so it draws over the input rather than
   // under it: the keys this list answers besides the obvious one. It hides
   // itself the moment he starts typing, so it never fights a long query.
@@ -270,10 +260,9 @@ Item {
       }
     }
   }
-=======
+
   StaggerIn { target: search; step: 0 }
   StaggerIn { target: list; step: 1 }
->>>>>>> origin/main
 
   // A GridView with one full-width column doubles as the list.
   GridView {
@@ -282,15 +271,8 @@ Item {
     anchors.left: parent.left
     anchors.right: picker.showSide ? sidePane.left : parent.right
     anchors.rightMargin: picker.showSide ? 12 : 0
-<<<<<<< HEAD
     anchors.top: tabsStrip.visible ? tabsStrip.bottom : search.bottom
     anchors.topMargin: 10
-    height: picker.rowHeight * picker.shownRows
-    cellWidth: Math.floor(width / picker.columns)
-    cellHeight: picker.rowHeight
-=======
-    anchors.top: search.bottom
-    anchors.topMargin: 8
     height: picker.cellHeight * picker.shownRows + 2 * picker.gridPad
     leftMargin: picker.gridPad
     rightMargin: picker.gridPad
@@ -298,7 +280,6 @@ Item {
     bottomMargin: picker.gridPad
     cellWidth: Math.floor((width - 2 * picker.gridPad) / picker.columns)
     cellHeight: picker.cellHeight
->>>>>>> origin/main
     clip: true
     // By count, so a new search's list updates the rows in place rather than
     // rebuilding every one of them.
@@ -324,24 +305,14 @@ Item {
         else if (!glides) Qt.callLater(function() { if (highlight && highlight.at) highlight.glides = true })
       }
       visible: !!at && list.count > 0
-<<<<<<< HEAD
-      x: at ? at.x + (picker.grid ? 3 : 0) : 0
-      y: at ? at.y + (picker.grid ? 3 : 0) : 0
-      width: list.cellWidth - (picker.grid ? 6 : 0)
-      height: list.cellHeight - (picker.grid ? 6 : 0)
-      radius: 12
-      color: picker.fillSelection ? picker.host.theme.accent
-        : picker.grid ? picker.host.theme.accentFill("medium")
-          : picker.host.theme.fill("raised")
-=======
       readonly property real inset: picker.grid ? picker.cellGap / 2 : 0
       x: at ? at.x + inset : 0
       y: at ? at.y + inset + picker.rowGap / 2 : 0
       width: list.cellWidth - 2 * inset
       height: picker.rowHeight - 2 * inset
       radius: picker.rowRadius
-      color: picker.host.theme.well
->>>>>>> origin/main
+      color: picker.fillSelection ? picker.host.theme.accent
+        : picker.host.theme.well
       opacity: atDisabled ? 0.4 : 1
       // A grid's ring, with the island's black between it and the well.
       Rectangle {

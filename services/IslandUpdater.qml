@@ -60,10 +60,6 @@ Item {
   }
   Process {
     id: installUpdate
-<<<<<<< HEAD
-    command: ["setsid", "-f", "bash", "-c", "if omarchy-plugin-update \"$1\" --yes >/dev/null 2>&1; then omarchy restart shell; else notify-send -a Island -i system-software-update 'island 更新' \"更新失败：插件目录里有本地改动。\"; fi", "island-update", updater.pluginDir.replace(/.*\//, "")]
-=======
     command: ["setsid", "-f", "bash", updater.pluginDir + "/services/update.sh", updater.pluginDir]
->>>>>>> origin/main
   }
 }

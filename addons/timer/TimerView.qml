@@ -1,16 +1,10 @@
 import QtQuick
 import "../../components"
 
-<<<<<<< HEAD
-// The timer view. Unset, play and cancel buttons, and after a "计时器"
-// label, as the countdown has, how long it's set to ("15分钟", each time it
-// opens), turned a minute at a time like one of iOS's picker wheels:
-=======
 // The timer view, a full pill (76 tall, round ends). Unset, play and cancel
-// buttons, and after a "Timer" label, as the countdown has, how long it's
+// buttons, and after a "计时器" label, as the countdown has, how long it's
 // set to, as the countdown will show it ("15:00", each time it opens),
 // turned a minute at a time like one of iOS's picker wheels:
->>>>>>> origin/main
 // scrolled, dragged up or down, or with ↑/↓, the new length rolling in as on
 // a drum. Play or Enter starts it and folds the island back to its pill;
 // cancel closes the view. Once set, its controls (see TimerControls): Space
@@ -102,71 +96,6 @@ Item {
     Fade {
       on: view.picking && !view.compact
 
-<<<<<<< HEAD
-    // As in the running view, a small label on the length's baseline.
-    Text {
-      id: timerLabel
-      anchors.right: well.left
-      anchors.rightMargin: -2
-      y: well.y + (drum.height - current.height) / 2 + current.baselineOffset - baselineOffset
-      text: "计时器"
-      color: view.timer.tint
-      font.family: view.host.theme.textFontFamily
-      font.letterSpacing: view.host.theme.tracking(view.host.theme.textFontFamily, Math.round(view.host.theme.px(46) * 0.4))
-      font.features: { "tnum": 1 }
-      font.pixelSize: Math.round(view.host.theme.px(46) * 0.4)
-      font.weight: Font.Medium
-    }
-
-    // The length, on a faint well while hovered: the old one turning away
-    // and fading as the new one comes in.
-    Rectangle {
-      id: well
-      anchors.right: parent.right
-      anchors.rightMargin: -10
-      anchors.verticalCenter: parent.verticalCenter
-      width: Math.max(current.implicitWidth, previous.implicitWidth * roller.roll) + 20
-      height: 56
-      radius: 14
-      color: view.timer.tintWell
-      opacity: wheelMouse.containsMouse || wheelMouse.pressed ? 0.4 : 0
-      Behavior on opacity { MotionAnimation { theme: view.host.theme; pace: "fade"; curve: "fade" } }
-    }
-    Item {
-      id: drum
-      anchors.fill: well
-      clip: true
-      NumberAnimation {
-        id: roller
-        target: roller
-        property real roll: 0
-        property: "roll"
-        from: 1
-        to: 0
-        duration: view.host.theme.motionDuration("expressive")
-        easing.type: Easing.BezierSpline
-        easing.bezierCurve: view.host.theme.motionCurve("settle")
-      }
-      component Face: Text {
-        property real shift: 0
-        // A long length ("23小时59分钟") shrinks to fit between the label
-        // and the buttons.
-        width: Math.min(implicitWidth, view.width - 2 * 52 - 12 - 16 - timerLabel.implicitWidth - 20)
-        fontSizeMode: Text.HorizontalFit
-        minimumPixelSize: 22
-        anchors.right: parent.right
-        anchors.rightMargin: 10
-        y: (drum.height - height) / 2 + shift * drum.height * 0.8
-        color: view.timer.tint
-        font.family: view.host.theme.textFontFamily
-        font.pixelSize: view.host.theme.px(46)
-        font.weight: Font.Light
-        font.features: { "tnum": 1, "case": 1 }
-        font.letterSpacing: -1
-        transform: Scale {
-          origin.y: height / 2
-          yScale: Math.max(0, 1 - Math.abs(shift) * 0.6)
-=======
       Rectangle {
         id: startButton
         anchors.left: parent.left
@@ -189,7 +118,6 @@ Item {
           anchors.fill: parent
           cursorShape: Qt.PointingHandCursor
           onClicked: view.start()
->>>>>>> origin/main
         }
       }
 
@@ -228,7 +156,7 @@ Item {
         anchors.right: well.left
         anchors.rightMargin: -2
         y: well.y + (drum.height - current.height) / 2 + current.baselineOffset - baselineOffset
-        text: "Timer"
+        text: "计时器"
         color: view.timer.tint
         font.family: view.host.theme.textFontFamily
         font.letterSpacing: view.host.theme.tracking(view.host.theme.textFontFamily, view.host.theme.px(view.labelSize))

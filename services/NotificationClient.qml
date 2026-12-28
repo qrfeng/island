@@ -89,21 +89,12 @@ Item {
     if (agent(row) === "gemini") return "Gemini"
     return String(row.summary || row.app || "通知")
   }
-<<<<<<< HEAD
-  function age(timestamp) {
-    var ms = Date.now() - Number(timestamp || 0)
+  function age(timestamp, now) {
+    var ms = (now || Date.now()) - Number(timestamp || 0)
     if (!timestamp || ms < 60000) return "刚刚"
     if (ms < 3600000) return Math.floor(ms / 60000) + "分钟前"
     if (ms < 86400000) return Math.floor(ms / 3600000) + "小时前"
     return Qt.formatDateTime(new Date(Number(timestamp)), "M月d日")
-=======
-  function age(timestamp, now) {
-    var ms = (now || Date.now()) - Number(timestamp || 0)
-    if (!timestamp || ms < 60000) return "now"
-    if (ms < 3600000) return Math.floor(ms / 60000) + "m ago"
-    if (ms < 86400000) return Math.floor(ms / 3600000) + "h ago"
-    return Qt.formatDateTime(new Date(Number(timestamp)), "d MMM")
->>>>>>> origin/main
   }
 
   FileView {

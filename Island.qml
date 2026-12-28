@@ -570,17 +570,13 @@ Item {
     // Keeps the pill in step when the notification is dismissed elsewhere.
     onDismissedElsewhere: if (root.notificationPill) root.dismissFeedback()
     onArrived: function(row) {
-<<<<<<< HEAD
-      if (!root.surfaceOpen) root.showFeedback(String(row.summary || row.app || "通知"), root.settings.bannerSeconds * 1000, "notification")
-=======
       root.playNotificationSound()
       // One with buttons stays long enough to press one; 0 seconds keeps it
       // up until it's dismissed (a day, the longest a timer here runs).
       var seconds = Number(root.settings.bannerSeconds)
       var duration = seconds > 0 ? seconds * 1000 : 86400000
-      if (!root.surfaceOpen) root.showFeedback(String(row.summary || row.app || "Notification"),
+      if (!root.surfaceOpen) root.showFeedback(String(row.summary || row.app || "通知"),
         Math.max(duration, root.settings.notificationButtons && (row.actions || []).length > 0 ? 8000 : 0), "notification")
->>>>>>> origin/main
     }
   }
   // The sound picked in Settings → Notifications, from the freedesktop theme.

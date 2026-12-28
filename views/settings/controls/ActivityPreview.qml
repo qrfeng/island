@@ -19,17 +19,10 @@ Item {
   // `clock`), and the status trailing (in statusColor). Kinds with
   // their own layout (bluetooth, media, workspace, volume) draw the rest below.
   readonly property var sample: ({
-<<<<<<< HEAD
-    media: { glyph: "󰝚", glyphColor: "#ffffff" },
-    bluetooth: { glyph: "󰋋", glyphColor: "#ffffff" },
-    playback: { glyph: "󰏤", glyphColor: "#ffffff", label: "歌曲名 - 歌手" },
-    clipboard: { glyph: "󰆏", label: "你好，世界！", status: "已复制", statusColor: accent },
-=======
     media: { glyph: "󰝚", glyphColor: preview.view.text },
     bluetooth: { glyph: "󰋋", glyphColor: preview.view.text },
-    playback: { glyph: "󰏤", glyphColor: preview.view.text, label: "Song Title - Artist" },
-    clipboard: { glyph: "󰆏", label: "Hello, world!", status: "Copied", statusColor: accent },
->>>>>>> origin/main
+    playback: { glyph: "󰏤", glyphColor: preview.view.text, label: "歌曲名 - 歌手" },
+    clipboard: { glyph: "󰆏", label: "你好，世界！", status: "已复制", statusColor: accent },
     downloads: { glyph: "󰁅", glyphColor: positiveColor, label: "12:34", clock: true, status: "2 MB/s", statusColor: positiveColor },
     updates: { glyph: "󰏗", glyphColor: positiveColor, label: "12:34", clock: true, status: "Updating", statusColor: positiveColor },
     network: { glyph: "󰤨", label: "家庭网络", status: "已连接", statusColor: accent },
@@ -176,22 +169,13 @@ Item {
       visible: preview.kind === "bluetooth"
       spacing: 1
       Text {
-<<<<<<< HEAD
         text: "已连接"
-        color: "#888888"
-=======
-        text: "Connected"
         color: preview.view.textMuted
->>>>>>> origin/main
         font.family: preview.view.host.theme.textFontFamily
         font.letterSpacing: preview.view.host.theme.tracking(preview.view.host.theme.textFontFamily, preview.view.host.theme.size.footnote)
         font.pixelSize: preview.view.host.theme.size.footnote
       }
-<<<<<<< HEAD
-      Text { text: "耳机"; color: "#ffffff"; font.family: preview.view.host.theme.textFontFamily; font.letterSpacing: preview.view.host.theme.tracking(preview.view.host.theme.textFontFamily, preview.view.host.theme.px(12)); font.pixelSize: preview.view.host.theme.px(12) }
-=======
-      Text { text: "Headphones"; color: preview.view.host.theme.text; font.family: preview.view.host.theme.textFontFamily; font.letterSpacing: preview.view.host.theme.tracking(preview.view.host.theme.textFontFamily, preview.view.host.theme.size.callout); font.pixelSize: preview.view.host.theme.size.callout }
->>>>>>> origin/main
+      Text { text: "耳机"; color: preview.view.host.theme.text; font.family: preview.view.host.theme.textFontFamily; font.letterSpacing: preview.view.host.theme.tracking(preview.view.host.theme.textFontFamily, preview.view.host.theme.size.callout); font.pixelSize: preview.view.host.theme.size.callout }
     }
     Rectangle {
       anchors.right: parent.right

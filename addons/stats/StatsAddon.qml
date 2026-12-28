@@ -28,20 +28,12 @@ Addon {
   // again rather than leaving the pane frozen.
   property bool resting: false
   Timer { id: rest; interval: 2000; onTriggered: stats.resting = false }
-<<<<<<< HEAD
-  Process {
-    id: sampler
-    running: stats.sampling && !stats.resting
-    onExited: if (stats.sampling && !stats.resting) { stats.resting = true; rest.restart() }
-    command: ["python3", host.addons.path(Qt.resolvedUrl("sampler.py"))]
-=======
   component Sampler: Process {
     property bool wanted: false
     property var flags: []
     running: wanted && !stats.resting
     onExited: if (wanted && !stats.resting) { stats.resting = true; rest.restart() }
     command: ["python3", decodeURIComponent(String(Qt.resolvedUrl("sampler.py")).replace("file://", ""))].concat(flags)
->>>>>>> origin/main
     stdout: SplitParser { onRead: function(line) { stats.take(line) } }
   }
   Sampler { wanted: stats.inSettings }

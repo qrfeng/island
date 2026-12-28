@@ -26,7 +26,6 @@ Item {
   property int cornerRadius: 0
   // Whether the island takes the keyboard while this is open.
   property bool wantsKeyboard: true
-<<<<<<< HEAD
   // Whether this surface's view has been built yet. Views are made on demand —
   // at their first open, or when the idle pass in views/Views.qml gets to them
   // — and then kept, so no open pays for creation twice.
@@ -35,11 +34,9 @@ Item {
   // pass in which it opens, so pulling the Loader into existence here means the
   // open animation never aims at a surface that has no size yet.
   readonly property bool buildNow: built || active
-=======
   // Whether a click outside the island closes this (off, the rest of the
   // screen stays usable while it's open).
   property bool closesOnOutsideClick: true
->>>>>>> origin/main
 
   default property alias content: holder.data
   readonly property Item view: holder.children.length ? holder.children[0] : null
@@ -50,7 +47,6 @@ Item {
   readonly property real islandWidth: fixedWidth > 0 ? fixedWidth : implicitWidth + 2 * padding
   readonly property real islandHeight: Math.min(implicitHeight + 2 * padding, maxHeight)
 
-<<<<<<< HEAD
   // The island's width animates while it opens and closes. Anchoring left+right
   // here made every surface track that animation frame by frame, and since QML
   // polishes hidden items too, one open re-laid out all thirteen views (what
@@ -60,11 +56,6 @@ Item {
   anchors.top: parent ? parent.top : undefined
   anchors.margins: padding
   width: Math.max(0, islandWidth - 2 * padding)
-=======
-  anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
-  anchors.top: parent ? parent.top : undefined
-  anchors.topMargin: padding
->>>>>>> origin/main
   implicitWidth: view ? view.implicitWidth : 0
   // Its final width from the first frame, centred in the island and cropped
   // by it while it morphs, so the view lays out once, not on every frame of

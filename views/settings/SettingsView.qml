@@ -38,21 +38,13 @@ Item {
     "Displays": { icon: "󰍹", color: "#0ea5e9" }
   })
   readonly property var corePageInfo: ({
-<<<<<<< HEAD
-    "General": { icon: "󰢻", color: settingsView.host.theme.system.gray, about: "Appearance, motion, and how the pill looks at rest." },
-    "Live Activities": { icon: "󰨚", color: "#34c759", about: "选择事情发生时胶囊上显示什么" },
-    "Notifications": { icon: "󰂜", color: "#ff3b30", about: "How notification banners appear on the island." },
-    "Network": { icon: "󰖩", color: "#0a84ff", about: "Wi-Fi, Ethernet, and VPN connections, and the computer's name on the network." },
-    "Addons": { icon: "󰐕", color: settingsView.host.theme.system.blue, about: "Extras that stay unloaded until you add them." },
-    "Keybinds": { icon: "󰥻", color: settingsView.host.theme.system.gray, about: "Keyboard shortcuts that open each part of the island." }
-=======
-    "General": { icon: "󰢻", color: settingsView.host.theme.system.gray, about: "The clock, hiding, and the Omarchy menu." },
-    "Appearance": { icon: "󰏘", color: settingsView.host.theme.system.purple, about: "Shape, hover, colors, text, and animation." },
-    "Live Activities": { icon: "󰨚", color: "#34c759", about: "What the island shows while things happen." },
-    "Notifications": { icon: "󰂜", color: "#ff3b30", about: "How banners look, sound, and how long they stay." },
-    "Network": { icon: "󰖩", color: "#0a84ff", about: "Wi-Fi, Ethernet, VPNs, and this computer's name." },
-    "Addons": { icon: "󰐕", color: settingsView.host.theme.system.blue, about: "Optional features, loaded only once added." },
-    "Keybinds": { icon: "󰥻", color: settingsView.host.theme.system.gray, about: "Shortcuts that open each part of the island." }
+    "General": { icon: "󰢻", color: settingsView.host.theme.system.gray, about: "时钟、隐藏与 Omarchy 菜单。" },
+    "Appearance": { icon: "󰏘", color: settingsView.host.theme.system.purple, about: "形状、悬停、颜色、文字与动画。" },
+    "Live Activities": { icon: "󰨚", color: "#34c759", about: "事情发生时岛上显示什么。" },
+    "Notifications": { icon: "󰂜", color: "#ff3b30", about: "横幅的外观、声音与停留时长。" },
+    "Network": { icon: "󰖩", color: "#0a84ff", about: "Wi-Fi、以太网、VPN 与本机在网络上的名称。" },
+    "Addons": { icon: "󰐕", color: settingsView.host.theme.system.blue, about: "可选功能，添加后才会加载。" },
+    "Keybinds": { icon: "󰥻", color: settingsView.host.theme.system.gray, about: "打开岛上各部分的快捷键。" }
   })
   // ---------- Search ----------
   // Rows and activity cards register themselves (see SettingsRow) and are
@@ -99,13 +91,12 @@ Item {
     return hits
   }
   readonly property var terms: ({
-    "General": "general clock time 24-hour 12-hour am pm date day weekday hide autohide fullscreen tiling windows right-click sound volume omarchy menu search apps applications",
-    "Appearance": "appearance look style shape notch outline border hover glance capsules slots colorful colour color icons theme background dark light mode font typography text size motion animation speed",
-    "Live Activities": "live activities hud osd pill",
-    "Notifications": "notifications banners alerts sound",
-    "Network": "network wifi wi-fi ethernet vpn wireguard openvpn connection connections ip address dns dhcp router gateway hostname password hidden forget networkmanager nmtui",
-    "Keybinds": "keybinds keybindings keyboard shortcuts keys"
->>>>>>> origin/main
+    "General": "general clock time 24-hour 12-hour am pm date day weekday hide autohide fullscreen tiling windows right-click sound volume omarchy menu search apps applications 通用 时钟 时间 24小时 12小时 上午 下午 日期 星期 隐藏 自动隐藏 全屏 平铺 窗口 右键 声音 音量 菜单 搜索 应用",
+    "Appearance": "appearance look style shape notch outline border hover glance capsules slots colorful colour color icons theme background dark light mode font typography text size motion animation speed 外观 界面 风格 主题 强调色 动效 动画 速度 悬停 胶囊 刘海 字体 字号 中文 形状 圆角 描边 颜色 图标 深色 浅色 背景 自定义",
+    "Live Activities": "live activities hud osd pill 实时活动 正在播放 音乐 封面 声波 播放 暂停 剪贴板 下载 系统更新 电池 电量低 蓝牙 设备 网络 有线 音量 亮度 工作区 显示器",
+    "Notifications": "notifications banners alerts sound 通知 横幅 提醒 声音 停留时间 时长",
+    "Network": "network wifi wi-fi ethernet vpn wireguard openvpn connection connections ip address dns dhcp router gateway hostname password hidden forget networkmanager nmtui 网络 无线 以太网 虚拟专用网 连接 地址 域名 路由器 网关 主机名 密码 隐藏 忘记",
+    "Keybinds": "keybinds keybindings keyboard shortcuts keys 快捷键 按键 键盘 绑定 终端层"
   })
   // Page keys are compared all over (pages[], pageInfo[], every page's
   // `visible:`), so they stay English internally and only the labels are
@@ -114,31 +105,16 @@ Item {
   // and PaneHeader.qml still call pageLabel(), so without it the sidebar and
   // every pane header threw TypeError and drew no title.
   readonly property var pageLabels: ({
-    "General": "通用", "Live Activities": "实时活动", "Notifications": "通知",
+    "General": "通用", "Appearance": "外观", "Live Activities": "实时活动", "Notifications": "通知",
     "Network": "网络", "Addons": "小组件", "Keybinds": "快捷键"
   })
   function pageLabel(page) { return pageLabels[page] || page }
   function pageMatches(page) {
-<<<<<<< HEAD
-    var query = searchQuery.trim().toLowerCase()
-    if (query === "") return true
-    var terms = {
-      "General": "general appearance display shape island style dynamic island colorful sidebar icons colorful live activities theme accent neutral motion animation speed hover lift pill notch style 24-hour clock font typography text size custom 通用 外观 界面 风格 主题 强调色 动效 动画 速度 悬停 胶囊 刘海 字体 字号 中文",
-      "Live Activities": "live activities now playing media cover sound wave play pause playback track clipboard downloads system updates battery charging low bluetooth devices network wifi ethernet volume brightness hud osd workspace workspaces indicator 实时活动 正在播放 音乐 封面 声波 播放 暂停 剪贴板 下载 系统更新 电池 电量低 蓝牙 设备 网络 有线 音量 亮度 工作区 显示器",
-      "Notifications": "notifications banner duration 通知 横幅 停留时间 时长",
-      "Network": "network wifi wi-fi ethernet vpn wireguard openvpn connection connections ip address dns dhcp router gateway hostname password hidden forget networkmanager nmtui",
-      "Addons": "addons extensions extras store cart add remove 小组件 插件 商店 添加 移除 开关 " + host.addons.entries.map(function(addon) {
-        return [addon.name, addon.description || ""].concat((addon.options || []).map(function(option) { return option.label || "" })).join(" ")
-      }).join(" "),
-      "Keybinds": "keybinds keybindings keyboard shortcuts keys 快捷键 按键 键盘 绑定 终端层"
-    }
-=======
     if (searchNeedle === "") return true
     var words = terms[page] || page
-    if (page === "Addons") words = "addons extensions extras store cart add remove " + host.addons.entries.map(function(addon) {
+    if (page === "Addons") words = "addons extensions extras store cart add remove 小组件 插件 商店 添加 移除 开关 " + host.addons.entries.map(function(addon) {
       return [addon.name, addon.description || ""].concat((addon.options || []).map(function(option) { return option.label || "" })).join(" ")
     }).join(" ")
->>>>>>> origin/main
     var addonPage = host.addons.settingsPage(page)
     if (addonPage) words = page + " " + (addonPage.search || "")
     if (matches(page + " " + words)) return true
@@ -383,13 +359,8 @@ Item {
             anchors.leftMargin: 8
             anchors.verticalCenter: parent.verticalCenter
             visible: searchInput.text === ""
-<<<<<<< HEAD
             text: "搜索"
-            color: settingsView.textMuted
-=======
-            text: "Search"
             color: settingsView.host.theme.placeholder
->>>>>>> origin/main
             font.family: settingsView.host.theme.textFontFamily
             font.letterSpacing: settingsView.host.theme.tracking(settingsView.host.theme.textFontFamily, settingsView.detailFontSize)
             font.pixelSize: settingsView.detailFontSize

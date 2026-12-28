@@ -241,13 +241,8 @@ Item {
     Text {
       id: monthName
       x: (view.cell - 14) / 2
-<<<<<<< HEAD
       text: (view.calendar.shownYear !== view.calendar.today.getFullYear() ? view.calendar.shownYear + "年" : "")
         + view.months[view.calendar.shownMonth]
-=======
-      text: view.months[view.calendar.shownMonth]
-        + (view.calendar.shownYear !== view.calendar.today.getFullYear() ? " " + view.calendar.shownYear : "")
->>>>>>> origin/main
       color: view.accent
       font.family: view.theme.textFontFamily
       font.pixelSize: view.theme.size.body

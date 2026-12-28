@@ -252,15 +252,9 @@ ColumnLayout {
       Layout.preferredWidth: 28
       Layout.preferredHeight: 28
       radius: height / 2
-<<<<<<< HEAD
-      color: backMouse.containsMouse ? wf.well : wf.card
-      Tooltip { theme: wf.host.theme; text: "控制中心" }
-      Text { anchors.centerIn: parent; text: "󰅁"; color: wf.text; font.family: wf.iconFont; font.pixelSize: wf.host.theme.px(17) }
-=======
       color: backMouse.containsMouse ? wf.tile : wf.card
-      Tooltip { theme: wf.host.theme; text: "Control Center" }
+      Tooltip { theme: wf.host.theme; text: "控制中心" }
       Text { anchors.centerIn: parent; text: "󰅁"; color: wf.text; font.family: wf.iconFont; font.pixelSize: wf.host.theme.px(14) }
->>>>>>> origin/main
       MouseArea { id: backMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: wf.host.view = "controls" }
     }
     Text {
@@ -280,8 +274,8 @@ ColumnLayout {
     Layout.fillWidth: true
     host: wf.host
     glyph: !wf.device || !wf.powered ? "󰖪" : "󰤨"
-    text: !wf.device ? "No Wi-Fi adapter" : !wf.powered ? "Wi-Fi is off" : "Looking for networks…"
-    detail: wf.device ? "" : wf.onEthernet ? "This computer is on Ethernet." : "No wireless hardware was found."
+    text: !wf.device ? "无 Wi-Fi 适配器" : !wf.powered ? "Wi-Fi 已关闭" : "正在搜索网络…"
+    detail: wf.device ? "" : wf.onEthernet ? "这台电脑正在使用以太网。" : "未找到无线硬件。"
   }
 
   // The card: the networks, then the options (Speed Test, Wi-Fi Settings),
@@ -303,17 +297,6 @@ ColumnLayout {
       anchors.margins: 6
       spacing: 0
 
-<<<<<<< HEAD
-      EmptyState {
-        visible: !wf.displayRows.length
-        Layout.fillWidth: true
-        host: wf.host
-        glyph: !wf.device || !wf.powered ? "󰖪" : "󰤨"
-        text: !wf.device ? "无 Wi-Fi 适配器" : !wf.powered ? "Wi-Fi 已关闭" : "正在搜索网络…"
-      }
-
-=======
->>>>>>> origin/main
       ListView {
         id: list
         OverlayScrollbar { flickable: list; parent: list; theme: wf.host.theme }
@@ -612,15 +595,9 @@ ColumnLayout {
                 Behavior on opacity { id: opacityMotion; MotionAnimation { theme: wf.host.theme; pace: towards(opacityMotion.targetValue, forgetButton.shown ? "fade" : "exit"); curve: towards(opacityMotion.targetValue, forgetButton.shown ? "fade" : "exit") } }
                 anchors.verticalCenter: parent.verticalCenter
                 width: 26; height: 26; radius: 13
-<<<<<<< HEAD
-                color: forgetMouse.containsMouse ? wf.wellHover : "transparent"
-                Tooltip { theme: wf.host.theme; text: "忘记网络" }
-                Text {
-=======
                 color: forgetTip.hovered ? wf.wellHover : "transparent"
-                Tooltip { id: forgetTip; theme: wf.host.theme; text: "Forget This Network" }
+                Tooltip { id: forgetTip; theme: wf.host.theme; text: "忘记网络" }
                 Cross {
->>>>>>> origin/main
                   anchors.centerIn: parent
                   color: forgetTip.hovered ? wf.text : wf.textMuted
                   pixelSize: wf.host.theme.px(15)

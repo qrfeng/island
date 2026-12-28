@@ -19,17 +19,12 @@ import "file:///usr/share/omarchy/shell/plugins/clipboard/ClipboardHistory.js" a
 // searching or paging never loses them.
 ListPicker {
   id: clipboard
-<<<<<<< HEAD
   placeholder: "搜索剪贴板"
   // One line, worded for the current state.
   hint: confirmClear ? "再按一次 Ctrl+Shift+D 真的清空（置顶保留）" :
         markedCount ? markedCount + " 条已选 · Ctrl+D 删除 · Ctrl+A 全选/取消 · Esc 取消勾选" :
         "Enter 粘贴 · Ctrl+Enter 置顶 · Delete 删除 · Ctrl+Space 多选"
   emptyText: query !== "" ? "无匹配内容" : "剪贴板历史为空"
-  rowHeight: 44
-=======
-  placeholder: "Search clipboard"
-  emptyText: history.length ? "Nothing matches" : "Clipboard history is empty"
   // 38 px rows, 2 px apart, lit one at a time (the pointer moves the
   // selection).
   rowHeight: 38
@@ -37,7 +32,6 @@ ListPicker {
   rowRadius: 8
   rowPadding: 10
   hoverSelects: true
->>>>>>> origin/main
   visibleRows: 9
   // Room for the image preview even when only a few entries match.
   minRows: 5
@@ -426,12 +420,13 @@ ListPicker {
           font.pixelSize: clipboard.host.theme.px(15)
         }
       }
-<<<<<<< HEAD
       // Right-hand marks: pinned, ticked. With neither visible the Row is
-      // zero-wide and the text still spans the whole row.
+      // zero-wide and the text still spans the whole row. It steps left of
+      // the paste hint whenever that is showing.
       Row {
         id: pinMark
-        anchors.right: parent.right
+        anchors.right: pasteHint.visible ? pasteHint.left : parent.right
+        anchors.rightMargin: pasteHint.visible ? 12 : 0
         anchors.verticalCenter: parent.verticalCenter
         spacing: 8
         visible: clipRow.entry.pinned === true || clipRow.marked
@@ -453,20 +448,13 @@ ListPicker {
           font.pixelSize: clipboard.host.theme.px(11)
         }
       }
-      Text {
-        anchors.left: badge.right
-        anchors.leftMargin: 12
-        anchors.right: pinMark.left
-        anchors.rightMargin: pinMark.visible ? 8 : 0
-=======
       // One line: line breaks and tabs read as spaces, and a long entry ends
       // in an ellipsis.
       Text {
         anchors.left: badge.right
         anchors.leftMargin: 12
-        anchors.right: pasteHint.visible ? pasteHint.left : parent.right
-        anchors.rightMargin: pasteHint.visible ? 12 : 0
->>>>>>> origin/main
+        anchors.right: pinMark.left
+        anchors.rightMargin: pinMark.visible ? 8 : 0
         anchors.verticalCenter: parent.verticalCenter
         text: String(clipRow.entry.previewText || "").replace(/\s+/g, " ").trim()
         textFormat: Text.PlainText
@@ -484,7 +472,7 @@ ListPicker {
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
         theme: clipboard.host.theme
-        label: "Paste"
+        label: "粘贴"
       }
     }
   }

@@ -11,21 +11,14 @@ import "../../components"
 // empty search goes back up.
 ListPicker {
   id: tray
-<<<<<<< HEAD
-  placeholder: menuItem ? stack.map(function(s) { return s.title }).join(" › ") : "搜索托盘"
-  emptyText: menuItem ? "菜单为空" : SystemTray.items.values.length ? "无匹配项" : "托盘暂无内容"
-  rowHeight: 44
-  visibleRows: 9
-=======
   // In a control center zone: opening the control center leaves the keyboard
   // to it, and an app's menu (which Esc or ← leaves) takes it when entered.
   property bool inZone: false
   takeFocus: !inZone
-  placeholder: menuItem ? stack.map(function(s) { return s.title }).join(" › ") : "Search tray"
-  emptyText: menuItem ? "Empty menu" : SystemTray.items.values.length ? "Nothing matches" : "Nothing in the tray"
+  placeholder: menuItem ? stack.map(function(s) { return s.title }).join(" › ") : "搜索托盘"
+  emptyText: menuItem ? "菜单为空" : SystemTray.items.values.length ? "无匹配项" : "托盘暂无内容"
   rowHeight: 40
   visibleRows: inZone ? 6 : 9
->>>>>>> origin/main
   items: menuItem ? menuRows : appRows
   onChosen: function(entry) { choose(entry) }
   onKeyFilter: function(event) {

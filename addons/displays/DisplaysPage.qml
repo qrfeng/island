@@ -74,13 +74,8 @@ ColumnLayout {
   Text {
     visible: !page.compact && page.displays.loaded && page.displays.draft.length === 0
     Layout.fillWidth: true
-<<<<<<< HEAD
-    Layout.leftMargin: 14
-    text: "未发现显示器。"
-=======
     Layout.leftMargin: 4
-    text: "No displays found."
->>>>>>> origin/main
+    text: "未发现显示器。"
     color: page.view.textMuted
     font.family: page.view.host.theme.textFontFamily
     font.letterSpacing: page.view.host.theme.tracking(page.view.host.theme.textFontFamily, page.view.detailFontSize)
@@ -117,13 +112,8 @@ ColumnLayout {
   // one that's off.
   SettingsGroup {
     view: page.view
-<<<<<<< HEAD
-    visible: page.displays.draft.length > 0
-    title: "显示器"
-=======
     visible: !page.compact && page.displays.draft.length > 0
-    title: "Display"
->>>>>>> origin/main
+    title: "显示器"
     ScaleCards {
       visible: page.on
       Layout.fillWidth: true
@@ -226,13 +216,8 @@ ColumnLayout {
   // ---------- Its colour: HDR, the profile, 10-bit ----------
   SettingsGroup {
     view: page.view
-<<<<<<< HEAD
-    visible: page.on
-    title: "色彩"
-=======
     visible: !page.compact && page.on
-    title: "Color"
->>>>>>> origin/main
+    title: "色彩"
     footer: page.hdr ? "HDR is experimental in Hyprland, and Night Shift is off while it's on. SDR brightness and saturation set how everything that isn't HDR looks." : ""
     SettingsRow {
       view: page.view

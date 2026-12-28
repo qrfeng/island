@@ -228,11 +228,7 @@ ColumnLayout {
   SettingsGroup {
     visible: !page.allModels
     view: page.view
-<<<<<<< HEAD
     title: "用量限制"
-=======
-    title: "Usage limits"
->>>>>>> origin/main
     Repeater {
       // By count: each record's new array would otherwise replay the meters.
       model: page.limits.length
@@ -378,12 +374,7 @@ ColumnLayout {
   // against it, then the chart, then the week and its busiest day as rows ---------------------------------------------
   SettingsGroup {
     view: page.view
-<<<<<<< HEAD
     title: "Token"
-    footer: "Point at a day to see its total."
-=======
-    title: "Tokens"
->>>>>>> origin/main
     Item {
       Layout.fillWidth: true
       implicitHeight: chartBody.implicitHeight + 28
@@ -647,11 +638,7 @@ ColumnLayout {
   SettingsGroup {
     visible: page.allModels ? page.modelRows.length > 0 : page.models.length > 0
     view: page.view
-<<<<<<< HEAD
     title: "按模型统计 Token"
-=======
-    title: "Tokens by model"
->>>>>>> origin/main
     Repeater {
       model: page.allModels ? page.modelRows.length : 0
       delegate: Item {
